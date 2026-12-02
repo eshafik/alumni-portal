@@ -36,17 +36,36 @@ export function InstitutionProvider({ children }: { children: ReactNode }) {
       // Same runtime-override idea for the browser tab: index.html ships static "Alumni
       // Portal" title/favicon defaults so the tab isn't blank before this fetch resolves;
       // an admin-configured name/favicon takes over here without a rebuild.
-      document.title = res.institution.shortName || res.institution.name || 'Alumni Portal'
+      const title = res.institution.shortName || res.institution.name || 'Alumni Portal'
+      document.title = title
+      let titleMeta = document.querySelector<HTMLMetaElement>('meta[name="apple-mobile-web-app-title"]')
+      if (!titleMeta) {
+        titleMeta = document.createElement('meta')
+        titleMeta.name = 'apple-mobile-web-app-title'
+        document.head.appendChild(titleMeta)
+      }
+      titleMeta.content = title
+
       if (res.institution.faviconUrl) {
-        for (const rel of ['icon', 'apple-touch-icon']) {
-          let link = document.querySelector<HTMLLinkElement>(`link[rel="${rel}"]`)
-          if (!link) {
-            link = document.createElement('link')
-            link.rel = rel
-            document.head.appendChild(link)
-          }
-          link.href = res.institution.faviconUrl
+        let link = document.querySelector<HTMLLinkElement>('link[rel="icon"]')
+        if (!link) {
+          link = document.createElement('link')
+          link.rel = 'icon'
+          document.head.appendChild(link)
         }
+        link.href = res.institution.faviconUrl
+      }
+      // apple-touch-icon (home-screen install icon) prefers the logo over the favicon — a
+      // favicon is tab-sized/detail-heavy and looks bad scaled up to a home-screen icon.
+      const touchIconUrl = res.institution.logoUrl || res.institution.faviconUrl
+      if (touchIconUrl) {
+        let link = document.querySelector<HTMLLinkElement>('link[rel="apple-touch-icon"]')
+        if (!link) {
+          link = document.createElement('link')
+          link.rel = 'apple-touch-icon'
+          document.head.appendChild(link)
+        }
+        link.href = touchIconUrl
       }
     } finally {
       setLoading(false)

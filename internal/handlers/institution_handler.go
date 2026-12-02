@@ -1,8 +1,11 @@
 package handlers
 
 import (
+	"html"
+	"io/fs"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/jmoiron/sqlx"
@@ -15,9 +18,10 @@ import (
 )
 
 type InstitutionHandler struct {
-	DB       *sqlx.DB
-	Storage  storage.Driver
-	Timezone string
+	DB            *sqlx.DB
+	Storage       storage.Driver
+	Timezone      string
+	PublicBaseURL string
 }
 
 type institutionResponse struct {
@@ -50,6 +54,119 @@ func (h *InstitutionHandler) GetInstitution(w http.ResponseWriter, r *http.Reque
 		},
 		"timezone": h.Timezone,
 	})
+}
+
+// GetManifest serves the PWA's manifest.webmanifest dynamically, per request, so an
+// admin-configured name/logo takes effect immediately with no frontend rebuild — mirrors
+// GetInstitution's branding fields (see useInstitution.tsx, which does the equivalent for the
+// browser tab). Falls back to the app's bundled defaults when institution has no name/logo set.
+func (h *InstitutionHandler) GetManifest(w http.ResponseWriter, r *http.Request) {
+	var inst models.Institution
+	_ = h.DB.Get(&inst, `SELECT * FROM institutions LIMIT 1`)
+
+	name := inst.Name
+	if name == "" {
+		name = "Alumni Portal"
+	}
+	shortName := inst.ShortName
+	if shortName == "" {
+		shortName = "Alumni"
+	}
+	themeColor := inst.ThemeColor
+	if themeColor == "" {
+		themeColor = "#1e3a8a"
+	}
+
+	icons := []map[string]string{
+		{"src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png"},
+		{"src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png"},
+	}
+	if inst.LogoAttachmentID != nil {
+		var att struct {
+			StorageKey string `db:"storage_key"`
+			MimeType   string `db:"mime_type"`
+		}
+		if err := h.DB.Get(&att, `SELECT storage_key, mime_type FROM attachments WHERE id = ?`, *inst.LogoAttachmentID); err == nil {
+			icons = []map[string]string{
+				// Uploaded logos can be any resolution; "any" avoids a declared-vs-actual size
+				// mismatch that browsers flag when deciding installability.
+				{"src": h.Storage.URL(att.StorageKey), "sizes": "any", "type": att.MimeType},
+			}
+		}
+	}
+
+	httpx.JSON(w, http.StatusOK, map[string]any{
+		"name":             name,
+		"short_name":       shortName,
+		"description":      "Alumni association portal",
+		"theme_color":      themeColor,
+		"background_color": "#ffffff",
+		"display":          "standalone",
+		"start_url":        "/",
+		"icons":            icons,
+	})
+}
+
+// IndexHTML serves the SPA shell with per-institution Open Graph / Twitter Card meta tags
+// injected server-side, so a shared portal link resolves to the configured institution's
+// name/description/logo when a social platform's crawler fetches it. A crawler never runs the
+// SPA's JS, so useInstitution.tsx's client-side title/favicon swap (the same fields GetManifest
+// and GetInstitution expose) never reaches it — this is that same per-request DB read, applied
+// to the one surface JS can't reach. Falls back to the bundled defaults exactly like GetManifest.
+func (h *InstitutionHandler) IndexHTML(distFS fs.FS) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		raw, err := fs.ReadFile(distFS, "index.html")
+		if err != nil {
+			http.NotFound(w, r)
+			return
+		}
+
+		var inst models.Institution
+		_ = h.DB.Get(&inst, `SELECT * FROM institutions LIMIT 1`)
+
+		name := inst.Name
+		if name == "" {
+			name = "Alumni Portal"
+		}
+		description := inst.Tagline
+		if description == "" {
+			description = inst.Description
+		}
+		if description == "" {
+			description = "Alumni association portal — find classmates, discover opportunities, and stay connected."
+		}
+
+		imageURL := h.PublicBaseURL + "/icons/icon-512.png"
+		if logo := attachmentURL(h.DB, h.Storage, inst.LogoAttachmentID); logo != "" {
+			imageURL = logo
+			if !strings.HasPrefix(imageURL, "http") {
+				imageURL = h.PublicBaseURL + imageURL
+			}
+		}
+
+		canonical := h.PublicBaseURL + r.URL.Path
+
+		meta := "<meta property=\"og:type\" content=\"website\">\n" +
+			"    <meta property=\"og:title\" content=\"" + html.EscapeString(name) + "\">\n" +
+			"    <meta property=\"og:description\" content=\"" + html.EscapeString(description) + "\">\n" +
+			"    <meta property=\"og:image\" content=\"" + html.EscapeString(imageURL) + "\">\n" +
+			"    <meta property=\"og:url\" content=\"" + html.EscapeString(canonical) + "\">\n" +
+			"    <meta property=\"og:site_name\" content=\"" + html.EscapeString(name) + "\">\n" +
+			"    <meta name=\"twitter:card\" content=\"summary_large_image\">\n" +
+			"    <meta name=\"twitter:title\" content=\"" + html.EscapeString(name) + "\">\n" +
+			"    <meta name=\"twitter:description\" content=\"" + html.EscapeString(description) + "\">\n" +
+			"    <meta name=\"twitter:image\" content=\"" + html.EscapeString(imageURL) + "\">\n" +
+			"    <title>" + html.EscapeString(name) + "</title>"
+
+		// The bundled shell's static <title> is the one fixed anchor guaranteed to exist in
+		// every build — replacing it in place (rather than appending before </head>) means a
+		// change to index.html's tag order or attributes elsewhere doesn't silently break this.
+		page := strings.Replace(string(raw), "<title>Alumni Portal</title>", meta, 1)
+
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.Header().Set("Cache-Control", "no-store")
+		_, _ = w.Write([]byte(page))
+	}
 }
 
 type updateInstitutionRequest struct {

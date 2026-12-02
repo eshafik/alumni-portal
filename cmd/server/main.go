@@ -77,7 +77,7 @@ func main() {
 	secureCookies := cfg.AppEnv == "production"
 
 	authHandler := &handlers.AuthHandler{DB: dbx, Storage: store, Secure: secureCookies}
-	institutionHandler := &handlers.InstitutionHandler{DB: dbx, Storage: store, Timezone: cfg.Timezone}
+	institutionHandler := &handlers.InstitutionHandler{DB: dbx, Storage: store, Timezone: cfg.Timezone, PublicBaseURL: cfg.PublicBaseURL}
 	healthHandler := &handlers.HealthHandler{DB: dbx}
 	alumniHandler := &handlers.AlumniHandler{DB: dbx, Storage: store}
 	studentHandler := &handlers.StudentHandler{DB: dbx, Storage: store}
@@ -117,6 +117,7 @@ func main() {
 	// content, not member data. Only the alumni/student directories and mutations require
 	// an approved account (see the authenticated group below).
 	r.Get("/api/institution", institutionHandler.GetInstitution)
+	r.Get("/api/manifest.webmanifest", institutionHandler.GetManifest)
 	r.Get("/api/departments", institutionHandler.ListDepartments)
 	r.Get("/api/programs", institutionHandler.ListPrograms)
 	r.Get("/api/batches", institutionHandler.ListBatches)
@@ -290,16 +291,10 @@ func main() {
 		log.Fatalf("web dist sub fs: %v", err)
 	}
 	fileServer := http.FileServer(http.FS(distFS))
+	indexHandler := institutionHandler.IndexHTML(distFS)
 	r.NotFound(func(w http.ResponseWriter, req *http.Request) {
 		if _, err := fs.Stat(distFS, req.URL.Path[1:]); err != nil {
-			indexHTML, err := distFS.Open("index.html")
-			if err != nil {
-				http.NotFound(w, req)
-				return
-			}
-			defer indexHTML.Close()
-			w.Header().Set("Content-Type", "text/html; charset=utf-8")
-			_, _ = io.Copy(w, indexHTML)
+			indexHandler(w, req)
 			return
 		}
 		fileServer.ServeHTTP(w, req)
