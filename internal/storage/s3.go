@@ -2,13 +2,16 @@ package storage
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
+	"os"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	awsconfig "github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/credentials"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
+	"github.com/aws/aws-sdk-go-v2/service/s3/types"
 
 	"alumni-portal/internal/config"
 )
@@ -63,6 +66,8 @@ func (d *s3Driver) Put(ctx context.Context, key string, r io.Reader, contentType
 		Body:          r,
 		ContentType:   aws.String(contentType),
 		ContentLength: aws.Int64(size),
+		// Keys are uuid-based and never overwritten, so content behind a key never changes.
+		CacheControl: aws.String("public, max-age=31536000, immutable"),
 	})
 	return err
 }
@@ -73,6 +78,11 @@ func (d *s3Driver) Get(ctx context.Context, key string) (io.ReadCloser, error) {
 		Key:    aws.String(key),
 	})
 	if err != nil {
+		// Same not-found signal as the local driver, so callers can 404 without SDK types.
+		var nsk *types.NoSuchKey
+		if errors.As(err, &nsk) {
+			return nil, os.ErrNotExist
+		}
 		return nil, err
 	}
 	return out.Body, nil

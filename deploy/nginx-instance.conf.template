@@ -53,6 +53,36 @@ server {
         try_files $uri =404;
     }
 
+    # --- STORAGE_DRIVER=s3: replace the /files/ block above with this one. ---
+    # The bucket stays private (Block Public Access on); the app streams objects at /files/ and
+    # this disk cache keeps repeat requests off the app and S3 (no public S3 URL to run up a
+    # bill). Also add, at the top of this file next to limit_req_zone:
+    #   limit_req_zone $binary_remote_addr zone=media___INSTANCE__:10m rate=30r/s;
+    #   proxy_cache_path /var/cache/nginx/__INSTANCE__-media levels=1:2 keys_zone=__INSTANCE___media:10m max_size=1g inactive=30d use_temp_path=off;
+    # and create the cache dir: sudo mkdir -p /var/cache/nginx/__INSTANCE__-media && sudo chown www-data: /var/cache/nginx/__INSTANCE__-media
+    #
+    # location /files/ {
+    #     limit_except GET HEAD { deny all; }
+    #     limit_req zone=media___INSTANCE__ burst=100 nodelay;  # a directory page loads many avatars at once
+    #     limit_req_status 429;
+    #     proxy_pass http://127.0.0.1:__PORT__;
+    #     proxy_set_header Host $host;
+    #     proxy_cache __INSTANCE___media;
+    #     proxy_cache_valid 200 30d;
+    #     proxy_cache_valid 404 1m;
+    #     proxy_cache_lock on;
+    #     proxy_cache_use_stale error timeout updating http_502 http_503 http_504;
+    #     proxy_ignore_headers Set-Cookie;
+    #     proxy_hide_header Set-Cookie;
+    #     add_header X-Cache-Status $upstream_cache_status always;
+    # }
+
+    # --- Behind Cloudflare (proxied DNS): without this, every request appears to come from a
+    # Cloudflare edge IP, so the per-IP rate limits throttle whole groups of visitors at once.
+    # Add one set_real_ip_from line per range listed at https://www.cloudflare.com/ips/ , then:
+    #   set_real_ip_from 173.245.48.0/20;   # ...and the rest of the list
+    #   real_ip_header CF-Connecting-IP;
+
     # Everything else (frontend, API, /share/*) — reverse-proxied to this instance's own port.
     location / {
         # burst=20 nodelay: absorb short bursts (a page load firing several XHRs at once)

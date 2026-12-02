@@ -4,6 +4,7 @@ import (
 	"log"
 	"os"
 	"strconv"
+	"strings"
 
 	"github.com/joho/godotenv"
 )
@@ -66,7 +67,7 @@ func Load() Config {
 		Port:               getEnv("PORT", "8080"),
 		DBPath:             getEnv("DB_PATH", "./data/data.db"),
 		SessionSecret:      getEnv("SESSION_SECRET", "dev-insecure-secret-change-me"),
-		StorageDriver:      getEnv("STORAGE_DRIVER", "local"),
+		StorageDriver:      strings.ToLower(getEnv("STORAGE_DRIVER", "local")),
 		LocalPath:          getEnv("STORAGE_LOCAL_PATH", "./data/uploads"),
 		S3Bucket:           getEnv("S3_BUCKET", ""),
 		S3Region:           getEnv("S3_REGION", ""),

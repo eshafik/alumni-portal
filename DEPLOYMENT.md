@@ -292,16 +292,38 @@ Attachments are referenced in the database only by their storage key, never a fu
 existing image keeps working once files are moved and `STORAGE_DRIVER` is flipped — no database
 migration needed.
 
-1. Add `S3_BUCKET`/`S3_REGION`/`S3_ACCESS_KEY`/`S3_SECRET_KEY` (and `S3_ENDPOINT` for non-AWS
-   providers) to `.env`, keeping `STORAGE_DRIVER=local` for now.
-2. Run the migration tool from the instance's directory (idempotent — safe to re-run if
-   interrupted):
+**Keep the bucket private.** Images stay public, but only via `https://<domain>/files/...`: the
+app streams them from S3, and nginx's disk cache (plus Cloudflare's edge cache, if proxied) serves
+repeats. There is never a public S3 URL, so nobody can loop-download straight from the bucket and
+run up the S3 bill. Image URLs don't change, so no database migration is needed.
+
+Bucket setup (AWS console): same region as the server, ACLs disabled, **Block all public access
+ON**, versioning ON (plus a lifecycle rule deleting noncurrent versions after ~30 days — this is
+the media backup, since `backup-sync` stops copying uploads once `STORAGE_DRIVER=s3`), SSE-S3
+encryption. Give the app's IAM user only `s3:GetObject`/`PutObject`/`DeleteObject` on
+`<bucket>/*` and `s3:ListBucket` on the bucket (plus `PutObject`/`GetObject` on the backup bucket).
+An AWS Budgets alert is a cheap safety net.
+
+1. Add to `.env`, keeping `STORAGE_DRIVER=local` for now:
+   ```
+   S3_BUCKET=aated-media          # media bucket — NOT S3_BACKUP_BUCKET, which is for DB backups
+   S3_REGION=ap-southeast-1
+   S3_ACCESS_KEY=...
+   S3_SECRET_KEY=...
+   S3_PUBLIC_URL=/files           # URLs stay /files/<key>, served by the app, not the bucket
+   ```
+2. Run the migration tool from the instance's directory as the service user (idempotent — safe
+   to re-run if interrupted). It copies only files referenced by the `attachments` table:
    ```bash
    cd /opt/alumni-portal-aated
-   ./alumni-migrate-storage -dry-run   # preview
-   ./alumni-migrate-storage            # actually upload
+   sudo -u alumni-portal-aated ./alumni-migrate-storage -dry-run   # preview
+   sudo -u alumni-portal-aated ./alumni-migrate-storage            # actually upload
    ```
 3. Set `STORAGE_DRIVER=s3` in `.env` and `sudo systemctl restart alumni-portal@aated`.
-4. Spot-check a few image URLs load, then it's safe to delete the old local upload directory —
-   and remember to update/remove the `/files/` block in this instance's nginx config, since that
-   directory won't exist anymore.
+4. Switch nginx's `/files/` block to the S3 variant in `deploy/nginx-instance.conf.template`
+   (proxy + disk cache), then `sudo nginx -t && sudo systemctl reload nginx`. If the domain is
+   behind Cloudflare, also add the `real_ip` lines from the template and a Cloudflare Cache Rule
+   for `/files/*`.
+5. Spot-check images load and that a direct bucket URL returns 403. Keep the local uploads
+   directory a couple of weeks as a rollback path (switch back = `STORAGE_DRIVER=local`, but
+   anything uploaded after the switch exists only in S3), then delete it.

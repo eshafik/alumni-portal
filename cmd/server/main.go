@@ -1,12 +1,15 @@
 package main
 
 import (
+	"errors"
 	"io"
 	"io/fs"
 	"log"
+	"mime"
 	"net/http"
 	"os"
 	"os/signal"
+	"path"
 	"syscall"
 	"time"
 
@@ -249,6 +252,35 @@ func main() {
 		r.Get("/files/*", func(w http.ResponseWriter, req *http.Request) {
 			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 			fileServer.ServeHTTP(w, req)
+		})
+	} else if cfg.StorageDriver == "s3" {
+		// The bucket stays private: images are only reachable through this route (and the
+		// nginx/Cloudflare caches in front of it), so there is never a public S3 URL to abuse.
+		r.Get("/files/*", func(w http.ResponseWriter, req *http.Request) {
+			key := chi.URLParam(req, "*")
+			if key == "" {
+				http.NotFound(w, req)
+				return
+			}
+			body, err := store.Get(req.Context(), key)
+			if errors.Is(err, os.ErrNotExist) {
+				http.NotFound(w, req)
+				return
+			}
+			if err != nil {
+				log.Printf("files: s3 get %q: %v", key, err)
+				http.Error(w, "file unavailable", http.StatusBadGateway)
+				return
+			}
+			defer body.Close()
+			ct := mime.TypeByExtension(path.Ext(key))
+			if ct == "" {
+				ct = "application/octet-stream"
+			}
+			w.Header().Set("Content-Type", ct)
+			w.Header().Set("X-Content-Type-Options", "nosniff")
+			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+			_, _ = io.Copy(w, body)
 		})
 	}
 
