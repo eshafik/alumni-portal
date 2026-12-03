@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Loader2, LogOut } from 'lucide-react'
 import { useAuth } from '../../hooks/useAuth'
+import { useFieldSettings } from '../../hooks/useInstitution'
 import { api, ApiError } from '../../api/client'
 import { authApi } from '../../api/auth'
 import { alumniApi, configApi } from '../../api/directory'
@@ -54,6 +55,7 @@ const emptyForm: FormState = {
 
 export default function Profile() {
   const { user, refresh, logout } = useAuth()
+  const { askStudentId } = useFieldSettings()
   // Row existence, not current roleId, decides which endpoint owns this account's profile — a
   // promoted Admin/Moderator keeps their original alumni_profiles row and must keep
   // editing/searching through it (see AuthHandler.Me). Alumni takes precedence over student
@@ -279,7 +281,7 @@ export default function Profile() {
 
           {isAlumni && <Input type="number" placeholder="Passing year" value={form.passingYear} onChange={set('passingYear')} />}
 
-          {(isAlumni || isStudent) && (
+          {askStudentId && (isAlumni || isStudent) && (
             <Input placeholder="Student ID" value={form.studentId} onChange={set('studentId')} />
           )}
 

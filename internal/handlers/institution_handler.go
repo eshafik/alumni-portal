@@ -28,6 +28,21 @@ type institutionResponse struct {
 	models.Institution
 	LogoURL    string `json:"logoUrl,omitempty"`
 	FaviconURL string `json:"faviconUrl,omitempty"`
+	institutionFeatures
+}
+
+// institutionFeatures are the admin toggles for optional member fields (migration 0016).
+type institutionFeatures struct {
+	ShowDepartment bool `db:"show_department" json:"showDepartment"`
+	AskStudentID   bool `db:"ask_student_id" json:"askStudentId"`
+}
+
+// loadFeatures returns the institution's field toggles; no row means nothing was ever changed,
+// so everything is shown (the pre-0016 behaviour).
+func loadFeatures(db sqlx.Queryer, institutionID int64) institutionFeatures {
+	f := institutionFeatures{ShowDepartment: true, AskStudentID: true}
+	_ = sqlx.Get(db, &f, `SELECT show_department, ask_student_id FROM institution_features WHERE institution_id = ?`, institutionID)
+	return f
 }
 
 // GetInstitution returns public institution branding/config plus lightweight community stats.
@@ -44,9 +59,10 @@ func (h *InstitutionHandler) GetInstitution(w http.ResponseWriter, r *http.Reque
 
 	httpx.JSON(w, http.StatusOK, map[string]any{
 		"institution": institutionResponse{
-			Institution: inst,
-			LogoURL:     attachmentURL(h.DB, h.Storage, inst.LogoAttachmentID),
-			FaviconURL:  attachmentURL(h.DB, h.Storage, inst.FaviconAttachmentID),
+			Institution:         inst,
+			LogoURL:             attachmentURL(h.DB, h.Storage, inst.LogoAttachmentID),
+			FaviconURL:          attachmentURL(h.DB, h.Storage, inst.FaviconAttachmentID),
+			institutionFeatures: loadFeatures(h.DB, inst.ID),
 		},
 		"stats": map[string]int{
 			"alumniCount": alumniCount,
@@ -184,6 +200,9 @@ type updateInstitutionRequest struct {
 	SocialLinks         string `json:"socialLinks"`
 	LogoAttachmentID    *int64 `json:"logoAttachmentId"`
 	FaviconAttachmentID *int64 `json:"faviconAttachmentId"`
+	// Optional: omitted = leave the current toggle as is.
+	ShowDepartment *bool `json:"showDepartment"`
+	AskStudentID   *bool `json:"askStudentId"`
 }
 
 func (h *InstitutionHandler) UpdateInstitution(w http.ResponseWriter, r *http.Request) {
@@ -193,7 +212,40 @@ func (h *InstitutionHandler) UpdateInstitution(w http.ResponseWriter, r *http.Re
 		httpx.Error(w, http.StatusBadRequest, "invalid request body")
 		return
 	}
-	_, err := h.DB.Exec(`UPDATE institutions SET
+
+	features := loadFeatures(h.DB, actor.InstitutionID)
+	if req.ShowDepartment != nil {
+		features.ShowDepartment = *req.ShowDepartment
+	}
+	if req.AskStudentID != nil {
+		features.AskStudentID = *req.AskStudentID
+	}
+	// With department/program hidden, signup takes the program from the chosen batch and the
+	// batch list spans every program — only unambiguous with a single active program.
+	if !features.ShowDepartment {
+		var activePrograms int
+		_ = h.DB.Get(&activePrograms, `SELECT COUNT(*) FROM programs WHERE is_active = 1`)
+		if activePrograms > 1 {
+			httpx.Error(w, http.StatusBadRequest, "department & program can only be hidden while exactly one program is active")
+			return
+		}
+	}
+
+	tx, err := h.DB.Beginx()
+	if err != nil {
+		httpx.Error(w, http.StatusInternalServerError, "update failed")
+		return
+	}
+	defer tx.Rollback()
+	_, err = tx.Exec(`INSERT INTO institution_features (institution_id, show_department, ask_student_id) VALUES (?, ?, ?)
+		ON CONFLICT(institution_id) DO UPDATE SET show_department = excluded.show_department,
+			ask_student_id = excluded.ask_student_id, updated_at = datetime('now')`,
+		actor.InstitutionID, features.ShowDepartment, features.AskStudentID)
+	if err != nil {
+		httpx.Error(w, http.StatusInternalServerError, "update failed")
+		return
+	}
+	_, err = tx.Exec(`UPDATE institutions SET
 		name = ?, short_name = ?, institution_type = ?, description = ?, tagline = ?, address = ?,
 		website = ?, contact_email = ?, about_text = ?, mission_text = ?, theme_color = ?,
 		social_links = ?, logo_attachment_id = ?, favicon_attachment_id = ?, updated_at = datetime('now')`,
@@ -202,6 +254,10 @@ func (h *InstitutionHandler) UpdateInstitution(w http.ResponseWriter, r *http.Re
 		req.SocialLinks, req.LogoAttachmentID, req.FaviconAttachmentID,
 	)
 	if err != nil {
+		httpx.Error(w, http.StatusInternalServerError, "update failed")
+		return
+	}
+	if err := tx.Commit(); err != nil {
 		httpx.Error(w, http.StatusInternalServerError, "update failed")
 		return
 	}

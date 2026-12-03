@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { ImagePlus, Upload, X, Building2 } from 'lucide-react'
 import { adminApi } from '../../api/admin'
 import { galleryApi } from '../../api/content'
-import { api } from '../../api/client'
+import { api, ApiError } from '../../api/client'
 import { useInstitution } from '../../hooks/useInstitution'
 import type { GalleryImage } from '../../types/api'
 import { Button, Card, Input, Textarea, Select, Field, SectionHeader, Loading } from '../../components/shared/ui'
@@ -38,6 +38,8 @@ export default function AdminInstitutionSettings() {
     socialLinks: '{}',
     logoAttachmentId: undefined as number | undefined,
     faviconAttachmentId: undefined as number | undefined,
+    showDepartment: true,
+    askStudentId: true,
   })
   const [logoUrl, setLogoUrl] = useState('')
   const [logoUploading, setLogoUploading] = useState(false)
@@ -69,6 +71,8 @@ export default function AdminInstitutionSettings() {
         socialLinks: institution.socialLinks || '{}',
         logoAttachmentId: institution.logoAttachmentId,
         faviconAttachmentId: institution.faviconAttachmentId,
+        showDepartment: institution.showDepartment !== false,
+        askStudentId: institution.askStudentId !== false,
       })
       setLogoUrl(institution.logoUrl ?? '')
       setFaviconUrl(institution.faviconUrl ?? '')
@@ -93,8 +97,8 @@ export default function AdminInstitutionSettings() {
       await refresh()
       setSaved(true)
       setTimeout(() => setSaved(false), 3000)
-    } catch {
-      setError('Failed to save settings')
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Failed to save settings')
     } finally {
       setSaving(false)
     }
@@ -251,6 +255,40 @@ export default function AdminInstitutionSettings() {
             <Field label="Contact email">
               <Input type="email" value={form.contactEmail} onChange={set('contactEmail')} />
             </Field>
+          </div>
+        </Card>
+
+        {/* Optional member fields */}
+        <Card>
+          <SectionHeader
+            title="Member Fields"
+            description="Hide fields your institution doesn't use. Hidden fields disappear from signup, profiles and the directories; existing data is kept and reappears if you turn them back on."
+          />
+          <div className="space-y-3 text-sm">
+            <label className="flex items-start gap-2.5">
+              <input
+                type="checkbox"
+                className="mt-0.5"
+                checked={form.showDepartment}
+                onChange={(e) => setForm((f) => ({ ...f, showDepartment: e.target.checked }))}
+              />
+              <span>
+                <span className="font-medium text-slate-800">Show department &amp; program</span>
+                <span className="block text-slate-500">Can only be hidden while exactly one program is active — new members are then assigned it from their batch.</span>
+              </span>
+            </label>
+            <label className="flex items-start gap-2.5">
+              <input
+                type="checkbox"
+                className="mt-0.5"
+                checked={form.askStudentId}
+                onChange={(e) => setForm((f) => ({ ...f, askStudentId: e.target.checked }))}
+              />
+              <span>
+                <span className="font-medium text-slate-800">Ask for student ID</span>
+                <span className="block text-slate-500">When off, students can sign up without one.</span>
+              </span>
+            </label>
           </div>
         </Card>
 

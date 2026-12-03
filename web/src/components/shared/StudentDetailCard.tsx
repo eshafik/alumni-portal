@@ -1,16 +1,20 @@
 import type { StudentDirectoryRow } from '../../types/api'
 import { Avatar, Card } from './ui'
+import { useFieldSettings } from '../../hooks/useInstitution'
 
 export function StudentDetailCard({ student }: { student: StudentDirectoryRow }) {
+  const { showDepartment, askStudentId } = useFieldSettings()
   return (
     <Card>
       <div className="flex items-center gap-4">
         <Avatar name={student.fullName} url={student.avatarUrl} size="lg" />
         <div>
           <h1 className="text-xl font-semibold">{student.fullName}</h1>
-          <p className="text-slate-500 text-sm">
-            {student.programName} · {student.departmentName}
-          </p>
+          {showDepartment && (
+            <p className="text-slate-500 text-sm">
+              {student.programName} · {student.departmentName}
+            </p>
+          )}
         </div>
       </div>
       <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
@@ -24,7 +28,7 @@ export function StudentDetailCard({ student }: { student: StudentDirectoryRow })
             <dd>{student.bloodGroupName}</dd>
           </div>
         )}
-        {student.studentId && (
+        {askStudentId && student.studentId && (
           <div>
             <dt className="text-slate-400">Student ID</dt>
             <dd>{student.studentId}</dd>

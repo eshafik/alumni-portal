@@ -8,9 +8,11 @@ import { FlipModal } from '../../components/shared/FlipModal'
 import { StudentDetailCard } from '../../components/shared/StudentDetailCard'
 import { useDebounce } from '../../hooks/useDebounce'
 import { useInfiniteList } from '../../hooks/useInfiniteList'
+import { useFieldSettings } from '../../hooks/useInstitution'
 
 export default function StudentsList() {
   const [selected, setSelected] = useState<StudentDirectoryRow | null>(null)
+  const { showDepartment } = useFieldSettings()
   const [q, setQ] = useState('')
   const debouncedQ = useDebounce(q, 300)
   const [departmentId, setDepartmentId] = useState('')
@@ -54,14 +56,16 @@ export default function StudentsList() {
           <Input placeholder="Search by name..." className="pl-9 pr-9" value={q} onChange={(e) => setQ(e.target.value)} />
           {loading && <Loader2 size={15} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 animate-spin" />}
         </div>
-        <Select value={departmentId} onChange={(e) => setDepartmentId(e.target.value)} className="w-auto min-w-[160px]">
-          <option value="">All departments</option>
-          {departments.map((d) => (
-            <option key={d.id} value={d.id}>
-              {d.name}
-            </option>
-          ))}
-        </Select>
+        {showDepartment && (
+          <Select value={departmentId} onChange={(e) => setDepartmentId(e.target.value)} className="w-auto min-w-[160px]">
+            <option value="">All departments</option>
+            {departments.map((d) => (
+              <option key={d.id} value={d.id}>
+                {d.name}
+              </option>
+            ))}
+          </Select>
+        )}
         <Select value={batchId} onChange={(e) => setBatchId(e.target.value)} className="w-auto min-w-[160px]">
           <option value="">All batches</option>
           {batches.map((b) => (
@@ -95,7 +99,8 @@ export default function StudentsList() {
                     <div className="min-w-0">
                       <p className="font-medium text-slate-900 truncate">{r.fullName}</p>
                       <p className="text-xs text-slate-400 truncate">
-                        {r.departmentName} · {r.batchLabel}
+                        {showDepartment && `${r.departmentName} · `}
+                        {r.batchLabel}
                         {r.bloodGroupName && ` · ${r.bloodGroupName}`}
                       </p>
                     </div>

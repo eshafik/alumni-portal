@@ -64,6 +64,8 @@ export interface Institution {
   logoUrl?: string
   faviconAttachmentId?: number
   faviconUrl?: string
+  showDepartment?: boolean
+  askStudentId?: boolean
 }
 
 export interface GalleryImage {

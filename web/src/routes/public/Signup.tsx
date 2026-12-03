@@ -7,6 +7,7 @@ import { ApiError } from '../../api/client'
 import type { Department, Program, Batch, BloodGroup } from '../../types/api'
 import { Button, Card, Input } from '../../components/shared/ui'
 import { PhoneInput } from '../../components/shared/PhoneInput'
+import { useFieldSettings } from '../../hooks/useInstitution'
 
 export default function Signup() {
   const [accountType, setAccountType] = useState<'alumni' | 'student'>('alumni')
@@ -30,6 +31,7 @@ export default function Signup() {
   const [message, setMessage] = useState('')
   const [loading, setLoading] = useState(false)
   const navigate = useNavigate()
+  const { showDepartment, askStudentId } = useFieldSettings()
 
   useEffect(() => {
     configApi.departments().then((d) => setDepartments(d ?? []))
@@ -41,10 +43,12 @@ export default function Signup() {
     setProgramId('')
   }, [departmentId])
   useEffect(() => {
-    if (programId) configApi.batches(Number(programId)).then((b) => setBatches(b ?? []))
+    // Department/program hidden: list every active batch; the server takes the program from it.
+    if (!showDepartment) configApi.batches().then((b) => setBatches(b ?? []))
+    else if (programId) configApi.batches(Number(programId)).then((b) => setBatches(b ?? []))
     else setBatches([])
     setBatchId('')
-  }, [programId])
+  }, [programId, showDepartment])
 
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault()
@@ -57,11 +61,11 @@ export default function Signup() {
         phone,
         password,
         accountType,
-        departmentId: Number(departmentId),
-        programId: Number(programId),
+        departmentId: showDepartment ? Number(departmentId) : 0,
+        programId: showDepartment ? Number(programId) : 0,
         batchId: Number(batchId),
         bloodGroupId: Number(bloodGroupId),
-        studentId,
+        studentId: askStudentId ? studentId : '',
         ...(accountType === 'alumni'
           ? { currentDesignation, companyName, passingYear: Number(passingYear) }
           : {}),
@@ -101,23 +105,27 @@ export default function Signup() {
             <PhoneInput required value={phone} onChange={setPhone} />
             <Input type="password" placeholder="Password (min 8 characters)" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} />
 
-            <select className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm" required value={departmentId} onChange={(e) => setDepartmentId(e.target.value)}>
-              <option value="">Select department</option>
-              {departments.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.name}
-                </option>
-              ))}
-            </select>
-            <select className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm" required value={programId} onChange={(e) => setProgramId(e.target.value)} disabled={!departmentId}>
-              <option value="">Select program</option>
-              {programs.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
-            <select className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm" required value={batchId} onChange={(e) => setBatchId(e.target.value)} disabled={!programId}>
+            {showDepartment && (
+              <>
+                <select className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm" required value={departmentId} onChange={(e) => setDepartmentId(e.target.value)}>
+                  <option value="">Select department</option>
+                  {departments.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.name}
+                    </option>
+                  ))}
+                </select>
+                <select className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm" required value={programId} onChange={(e) => setProgramId(e.target.value)} disabled={!departmentId}>
+                  <option value="">Select program</option>
+                  {programs.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+                </select>
+              </>
+            )}
+            <select className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm" required value={batchId} onChange={(e) => setBatchId(e.target.value)} disabled={showDepartment && !programId}>
               <option value="">Select batch</option>
               {batches.map((b) => (
                 <option key={b.id} value={b.id}>
@@ -134,12 +142,14 @@ export default function Signup() {
               ))}
             </select>
 
-            <Input
-              placeholder={accountType === 'student' ? 'Student ID' : 'Student ID (optional)'}
-              required={accountType === 'student'}
-              value={studentId}
-              onChange={(e) => setStudentId(e.target.value)}
-            />
+            {askStudentId && (
+              <Input
+                placeholder={accountType === 'student' ? 'Student ID' : 'Student ID (optional)'}
+                required={accountType === 'student'}
+                value={studentId}
+                onChange={(e) => setStudentId(e.target.value)}
+              />
+            )}
 
             {accountType === 'alumni' && (
               <>

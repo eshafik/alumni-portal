@@ -3,6 +3,7 @@ import { UserCheck, UserX, Mail, Phone, Loader2 } from 'lucide-react'
 import { adminApi, type PendingRegistration } from '../../api/admin'
 import { ApiError } from '../../api/client'
 import { useAuth } from '../../hooks/useAuth'
+import { useFieldSettings } from '../../hooks/useInstitution'
 import { ROLE } from '../../types/api'
 import { Button, Card, Loading, EmptyState, Badge } from '../../components/shared/ui'
 
@@ -21,6 +22,7 @@ export default function AdminDashboard() {
   const { user } = useAuth()
   const isFullAdmin = user?.roleId === ROLE.SuperAdmin || user?.roleId === ROLE.Admin
   const [tab, setTab] = useState<Tab>('pending')
+  const { showDepartment } = useFieldSettings()
   const [pending, setPending] = useState<PendingRegistration[]>([])
   const [rejected, setRejected] = useState<PendingRegistration[]>([])
   const [loading, setLoading] = useState(true)
@@ -129,7 +131,8 @@ export default function AdminDashboard() {
                           )}
                         </div>
                         <p className="text-xs text-slate-400 mt-1">
-                          {p.departmentName} · {p.batchLabel}
+                          {showDepartment && `${p.departmentName} · `}
+                          {p.batchLabel}
                         </p>
                       </div>
                     </div>

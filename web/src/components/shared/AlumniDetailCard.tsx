@@ -3,6 +3,7 @@ import { Copy, Check } from 'lucide-react'
 import { api } from '../../api/client'
 import { Avatar, Badge, Card, LIFE_MEMBER_RING, LifeMemberBadge, Loading } from './ui'
 import { normalizeExternalUrl, waLink } from '../../lib/utils'
+import { useFieldSettings } from '../../hooks/useInstitution'
 
 function CopyableValue({ value }: { value: string }) {
   const [copied, setCopied] = useState(false)
@@ -53,6 +54,7 @@ interface ProfileDetail {
 
 export function AlumniDetailCard({ userId }: { userId: number | string }) {
   const [profile, setProfile] = useState<ProfileDetail | null>(null)
+  const { showDepartment, askStudentId } = useFieldSettings()
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
@@ -88,7 +90,7 @@ export function AlumniDetailCard({ userId }: { userId: number | string }) {
               profile.currentDesignation && profile.companyName
                 ? `${profile.currentDesignation} at ${profile.companyName}`
                 : profile.currentDesignation || profile.companyName,
-              profile.departmentName,
+              showDepartment && profile.departmentName,
               profile.batchLabel,
             ]
               .filter(Boolean)
@@ -98,7 +100,7 @@ export function AlumniDetailCard({ userId }: { userId: number | string }) {
       </div>
       {profile.bio && <p className="mt-4 text-slate-700">{profile.bio}</p>}
       <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
-        {profile.programName && (
+        {showDepartment && profile.programName && (
           <div>
             <dt className="text-slate-400">Program</dt>
             <dd>{profile.programName}</dd>
@@ -116,7 +118,7 @@ export function AlumniDetailCard({ userId }: { userId: number | string }) {
             <dd>{profile.passingYear}</dd>
           </div>
         )}
-        {profile.studentId && (
+        {askStudentId && profile.studentId && (
           <div>
             <dt className="text-slate-400">Student ID</dt>
             <dd>{profile.studentId}</dd>

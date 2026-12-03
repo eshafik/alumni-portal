@@ -87,3 +87,13 @@ export function useInstitution() {
   if (!ctx) throw new Error('useInstitution must be used within InstitutionProvider')
   return ctx
 }
+
+// Admin toggles (Institution Settings → Member fields). Anything but an explicit false counts
+// as shown, so the fields stay visible while the institution is still loading.
+export function useFieldSettings() {
+  const { institution } = useInstitution()
+  return {
+    showDepartment: institution?.showDepartment !== false,
+    askStudentId: institution?.askStudentId !== false,
+  }
+}

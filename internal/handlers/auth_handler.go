@@ -76,15 +76,26 @@ func (h *AuthHandler) Signup(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, http.StatusBadRequest, "passing year is required")
 		return
 	}
-	if req.AccountType == "student" && req.StudentID == "" {
-		httpx.Error(w, http.StatusBadRequest, "student ID is required")
-		return
-	}
-
 	var institutionID int64
 	if err := h.DB.Get(&institutionID, `SELECT id FROM institutions LIMIT 1`); err != nil {
 		httpx.Error(w, http.StatusInternalServerError, "institution not configured")
 		return
+	}
+
+	features := loadFeatures(h.DB, institutionID)
+	if !features.AskStudentID {
+		req.StudentID = ""
+	} else if req.AccountType == "student" && req.StudentID == "" {
+		httpx.Error(w, http.StatusBadRequest, "student ID is required")
+		return
+	}
+	// Department/program hidden on the form (or simply not sent): every batch belongs to exactly
+	// one program, so the batch determines it.
+	if req.ProgramID == 0 {
+		if err := h.DB.Get(&req.ProgramID, `SELECT program_id FROM batches WHERE id = ? AND is_active = 1`, req.BatchID); err != nil {
+			httpx.Error(w, http.StatusBadRequest, "batch is required")
+			return
+		}
 	}
 
 	var existing models.User
