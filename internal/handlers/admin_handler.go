@@ -41,8 +41,9 @@ func (h *AdminHandler) ListUsers(w http.ResponseWriter, r *http.Request) {
 	search := strings.TrimSpace(r.URL.Query().Get("q"))
 	pg := httpx.ParsePagination(r)
 
-	where := "WHERE 1=1"
-	args := []any{}
+	// SuperAdmin accounts are never listed, keeping the owner account out of Manage Users.
+	where := "WHERE u.role_id != ?"
+	args := []any{models.RoleSuperAdmin}
 	if status != "" {
 		where += " AND u.status = ?"
 		args = append(args, status)
