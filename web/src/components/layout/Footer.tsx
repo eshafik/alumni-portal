@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { Link as LinkIcon, Globe } from 'lucide-react'
+import { Globe } from 'lucide-react'
 import { isStandalone } from '../../lib/pwaInstall'
 
 // Visible on every breakpoint (including installed-PWA standalone mode, which has no browser
@@ -29,22 +29,13 @@ export function Footer() {
         <p className="text-[10px] font-medium tracking-wider text-slate-400 uppercase">Powered by</p>
         <div className="flex flex-wrap items-center justify-center gap-3">
           <a
-            href="https://www.linkedin.com/in/shafikte/"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 px-3.5 py-1.5 text-sm font-medium text-slate-700 hover:border-brand hover:bg-brand hover:text-white transition-colors"
-          >
-            <LinkIcon size={13} />
-            MSI Shafik
-          </a>
-          <a
-            href="https://technurah.com/"
+            href="https://shafik.dev/"
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 px-3.5 py-1.5 text-sm font-medium text-slate-700 hover:border-brand hover:bg-brand hover:text-white transition-colors"
           >
             <Globe size={13} />
-            Technurah
+            MSI Shafik
           </a>
         </div>
       </div>
