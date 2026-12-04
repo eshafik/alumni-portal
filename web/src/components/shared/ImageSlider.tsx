@@ -11,7 +11,7 @@ export function ImageSlider({ images }: { images: GalleryImage[] }) {
 
   useEffect(() => {
     if (images.length <= 1 || paused) return
-    timerRef.current = setInterval(() => setIndex((i) => (i + 1) % images.length), 5000)
+    timerRef.current = setInterval(() => setIndex((i) => (i + 1) % images.length), 2000)
     return () => {
       if (timerRef.current) clearInterval(timerRef.current)
     }
