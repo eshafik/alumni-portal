@@ -121,7 +121,12 @@ func (h *InstitutionHandler) GetManifest(w http.ResponseWriter, r *http.Request)
 		"id":               "/",
 		"start_url":        "/",
 		"scope":            "/",
-		"icons":            icons,
+		// Lets the /install page ask navigator.getInstalledRelatedApps() whether this PWA is
+		// actually installed (Android builds it in the background after the user taps Install).
+		"related_applications": []map[string]string{
+			{"platform": "webapp", "url": strings.TrimRight(h.PublicBaseURL, "/") + "/api/manifest.webmanifest"},
+		},
+		"icons": icons,
 	})
 }
 

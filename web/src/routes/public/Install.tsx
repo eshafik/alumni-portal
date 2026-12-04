@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { CircleCheck, Compass, Copy, Download, Ellipsis, EllipsisVertical, ExternalLink, Loader2, Share, Share2, SquarePlus } from 'lucide-react'
 import { useInstitution } from '../../hooks/useInstitution'
-import { chromeIntentUrl, detectPlatform, isStandalone, useInstallPrompt } from '../../lib/pwaInstall'
+import { chromeIntentUrl, detectPlatform, isAppInstalled, isStandalone, useInstallPrompt } from '../../lib/pwaInstall'
 import { Button, Card } from '../../components/shared/ui'
 
 // Shareable "install the app" page (/install). Picks the shortest path for the visitor's device:
@@ -17,6 +17,24 @@ export default function Install() {
   const [waited, setWaited] = useState(false) // give Chrome a moment to fire beforeinstallprompt
   const [copied, setCopied] = useState(false)
   const [accepted, setAccepted] = useState(false)
+  // After Install on Android: 'waiting' → 'done' (confirmed) or 'unsure' (60s, couldn't confirm).
+  const [progress, setProgress] = useState<'waiting' | 'done' | 'unsure'>('waiting')
+  const installing = (installed || accepted) && !standalone && platform === 'android'
+
+  useEffect(() => {
+    if (!installing) return
+    const started = Date.now()
+    const t = setInterval(async () => {
+      if (await isAppInstalled()) {
+        setProgress('done')
+        clearInterval(t)
+      } else if (Date.now() - started > 60_000) {
+        setProgress('unsure')
+        clearInterval(t)
+      }
+    }, 3000)
+    return () => clearInterval(t)
+  }, [installing])
   const name = institution?.shortName || institution?.name || 'Alumni Portal'
   const shareUrl = `${location.origin}/install`
 
@@ -52,17 +70,37 @@ export default function Install() {
   } else if (installed || accepted) {
     // Android builds the real app in the background after "Install" (up to a minute); there's
     // no way to open it from the browser, so say exactly where it will appear instead.
+    const appIcon = institution?.logoUrl ? <img src="/api/app-icon/192" alt="" className="w-12 h-12 rounded-xl shadow-sm shrink-0" /> : null
     body =
       platform === 'android' ? (
-        <div className="rounded-2xl bg-green-50 border border-green-200 p-5 text-left">
-          <p className="flex items-center gap-2 text-lg font-semibold text-green-800">
-            <Loader2 size={20} className="animate-spin" /> Installing…
-          </p>
-          <p className="mt-2 text-sm text-green-900">Your phone is adding the app. This can take up to a minute — you'll see a notification when it's done.</p>
+        <div className={`rounded-2xl border p-5 text-left ${progress === 'unsure' ? 'bg-amber-50 border-amber-200' : 'bg-green-50 border-green-200'}`}>
+          {progress === 'waiting' && (
+            <>
+              <p className="flex items-center gap-2 text-lg font-semibold text-green-800">
+                <Loader2 size={20} className="animate-spin" /> Installing…
+              </p>
+              <p className="mt-2 text-sm text-green-900">Your phone is adding the app. This usually takes under a minute.</p>
+            </>
+          )}
+          {progress === 'done' && (
+            <p className="flex items-center gap-2 text-lg font-semibold text-green-800">
+              <CircleCheck size={22} /> Installed!
+            </p>
+          )}
+          {progress === 'unsure' && (
+            <>
+              <p className="text-lg font-semibold text-amber-900">It should be ready now</p>
+              <p className="mt-2 text-sm text-amber-900">If you can't find it, your phone may be blocking Chrome from adding apps:</p>
+              <ul className="mt-2 list-disc pl-5 text-sm text-amber-900 space-y-1">
+                <li>Phone Settings → Apps → Chrome → Permissions (or Other permissions) → allow <b>Home screen shortcuts</b></li>
+                <li>Then come back here and tap Install again</li>
+              </ul>
+            </>
+          )}
           <div className="mt-4 flex items-center gap-3 rounded-xl bg-white p-3">
-            {institution?.logoUrl ? <img src="/api/app-icon/192" alt="" className="w-12 h-12 rounded-xl shadow-sm" /> : null}
+            {appIcon}
             <p className="text-sm text-slate-700">
-              Then look for <span className="font-semibold">{name}</span> on your home screen, or swipe up to see all apps.
+              {progress === 'waiting' ? 'Then look' : 'Look'} for <span className="font-semibold">{name}</span> on your home screen, or swipe up to see all apps.
             </p>
           </div>
         </div>

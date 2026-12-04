@@ -46,6 +46,18 @@ export function useInstallPrompt() {
   return { canPrompt, installed, prompt }
 }
 
+// True once Android has finished installing this PWA (Chrome on Android only; needs the
+// manifest's related_applications self-entry). null = browser can't tell us.
+export async function isAppInstalled(): Promise<boolean | null> {
+  const nav = navigator as Navigator & { getInstalledRelatedApps?: () => Promise<unknown[]> }
+  if (!nav.getInstalledRelatedApps) return null
+  try {
+    return (await nav.getInstalledRelatedApps()).length > 0
+  } catch {
+    return null
+  }
+}
+
 export const isStandalone = () =>
   window.matchMedia('(display-mode: standalone)').matches ||
   (navigator as Navigator & { standalone?: boolean }).standalone === true
