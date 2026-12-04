@@ -38,6 +38,7 @@ import AdminNotices from './routes/admin/AdminNotices'
 import AdminEvents from './routes/admin/AdminEvents'
 import AdminCommittee from './routes/admin/AdminCommittee'
 import AdminUsers from './routes/admin/AdminUsers'
+import Install from './routes/public/Install'
 import AdminAuditLog from './routes/admin/AdminAuditLog'
 import AdminOutreach from './routes/admin/AdminOutreach'
 import AdminOutreachDetail from './routes/admin/AdminOutreachDetail'
@@ -70,6 +71,7 @@ export default function App() {
               <Route path="life-members" element={<LifeMembersPage />} />
               <Route path="privacy" element={<Privacy />} />
               <Route path="terms" element={<Terms />} />
+              <Route path="install" element={<Install />} />
               <Route path="pending-approval" element={<PendingApproval />} />
 
               <Route element={<RequireApproved />}>

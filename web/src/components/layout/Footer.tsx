@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { Link as LinkIcon, Globe } from 'lucide-react'
+import { isStandalone } from '../../lib/pwaInstall'
 
 // Visible on every breakpoint (including installed-PWA standalone mode, which has no browser
 // chrome to fall back on) — the mobile bottom padding mirrors <main>'s own pb-24 clearance for
@@ -17,6 +18,11 @@ export function Footer() {
         <Link to="/terms" className="hover:text-slate-600">
           Terms
         </Link>
+        {!isStandalone() && (
+          <Link to="/install" className="hover:text-slate-600">
+            Install app
+          </Link>
+        )}
       </div>
 
       <div className="mx-auto max-w-6xl px-4 mt-6 pt-6 border-t border-slate-100 flex flex-col items-center gap-2.5">
