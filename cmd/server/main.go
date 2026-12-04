@@ -115,6 +115,7 @@ func main() {
 	outreachHandler := &handlers.OutreachHandler{DB: dbx, Cfg: cfg}
 
 	r := httpx.NewRouter()
+	r.Use(httpx.SecurityHeaders(cfg.AppEnv == "production"))
 	r.Use(handlers.BumpFeedOnWrite)
 
 	requireAuth := auth.RequireAuth(dbx)
@@ -123,21 +124,26 @@ func main() {
 	r.Get("/api/push/config", pushHandler.Config)
 	r.Get("/api/feed/version", handlers.FeedVersion)
 
+	// Per-IP limits on auth (see httpx.RateLimit). sendLimit is one shared budget for every
+	// endpoint that sends an email, so they can't be combined to spam inboxes.
+	loginLimit := httpx.RateLimit(20, 5*time.Minute)
+	sendLimit := httpx.RateLimit(10, 15*time.Minute)
+	codeLimit := httpx.RateLimit(20, 15*time.Minute)
 	r.Route("/api/auth", func(r chi.Router) {
-		r.Post("/signup", authHandler.Signup)
-		r.Post("/otp/verify", authHandler.VerifyOTP)
-		r.Post("/otp/resend", authHandler.ResendOTP)
-		r.Post("/login", authHandler.Login)
+		r.With(sendLimit).Post("/signup", authHandler.Signup)
+		r.With(codeLimit).Post("/otp/verify", authHandler.VerifyOTP)
+		r.With(sendLimit).Post("/otp/resend", authHandler.ResendOTP)
+		r.With(loginLimit).Post("/login", authHandler.Login)
 		r.Post("/logout", authHandler.Logout)
-		r.Post("/password/forgot", authHandler.ForgotPassword)
-		r.Post("/password/reset", authHandler.ResetPassword)
+		r.With(sendLimit).Post("/password/forgot", authHandler.ForgotPassword)
+		r.With(codeLimit).Post("/password/reset", authHandler.ResetPassword)
 		r.Get("/google/start", googleAuth.Start)
 		r.Get("/google/callback", googleAuth.Callback)
 		r.Get("/google/pending", googleAuth.Pending)
-		r.Post("/google/signup", googleAuth.Signup)
+		r.With(sendLimit).Post("/google/signup", googleAuth.Signup)
 		r.With(requireAuth).Get("/me", authHandler.Me)
 		r.With(requireAuth).Put("/me", authHandler.UpdateMe)
-		r.With(requireAuth).Post("/password/change", authHandler.ChangePassword)
+		r.With(requireAuth, loginLimit).Post("/password/change", authHandler.ChangePassword)
 	})
 
 	// Public content — no login required. Spec section 48 (Public vs Private Data): events,
