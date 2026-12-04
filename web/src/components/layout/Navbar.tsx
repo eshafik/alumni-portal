@@ -143,7 +143,7 @@ export function Navbar() {
                 <Link to="/login">
                   <Button variant="ghost">Log in</Button>
                 </Link>
-                <Link to="/signup">
+                <Link to="/login">
                   <Button>Join Alumni Community</Button>
                 </Link>
               </>

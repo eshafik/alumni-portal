@@ -94,7 +94,7 @@ export function MoreSheet({ open, onClose }: MoreSheetProps) {
           ) : (
             <>
               <SheetRow to="/login" label="Log in" icon={LogIn} onClick={handleNavigate} />
-              <SheetRow to="/signup" label="Join Alumni Community" icon={UserPlus} onClick={handleNavigate} />
+              <SheetRow to="/login" label="Join Alumni Community" icon={UserPlus} onClick={handleNavigate} />
             </>
           )}
 

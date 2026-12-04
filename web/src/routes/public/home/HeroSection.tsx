@@ -91,7 +91,7 @@ export function HeroSection({ institution, gallery, description, showExploreButt
           <div className="flex flex-wrap justify-center gap-3">
             {!showExploreButton && (
               <>
-                <Link to="/signup">
+                <Link to="/login">
                   <Button className="px-6 py-3 text-base rounded-full bg-white text-brand hover:bg-white/90 shadow-lg shadow-black/10">Join Alumni Community</Button>
                 </Link>
                 <Link to="/login">

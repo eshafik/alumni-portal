@@ -41,7 +41,8 @@ export default function Login() {
 
   return (
     <div className="max-w-sm mx-auto py-12">
-      <h1 className="text-2xl font-semibold mb-6 text-center">Welcome back</h1>
+      <h1 className="text-2xl font-semibold text-center">Welcome</h1>
+      <p className="mt-1 mb-6 text-center text-sm text-slate-500">Log in, or tap Join if you're new.</p>
       <Card>
         <AuthTabs />
         {googleMessage && <p className="mb-4 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">{googleMessage}</p>}

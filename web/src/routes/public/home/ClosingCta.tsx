@@ -17,7 +17,7 @@ export function ClosingCta() {
           <p className="text-white/80 max-w-md mx-auto mb-6">
             Join fellow alumni already building their network, discovering opportunities, and giving back.
           </p>
-          <Link to="/signup">
+          <Link to="/login">
             <Button className="px-6 py-3 text-base rounded-full bg-white text-brand hover:bg-white/90 shadow-lg shadow-black/10">
               Join Alumni Community
             </Button>
