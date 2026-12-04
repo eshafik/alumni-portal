@@ -54,7 +54,8 @@ func (h *InstitutionHandler) GetInstitution(w http.ResponseWriter, r *http.Reque
 	}
 
 	var alumniCount, batchCount int
-	_ = h.DB.Get(&alumniCount, `SELECT COUNT(*) FROM users WHERE role_id = ? AND status = ?`, models.RoleAlumni, models.StatusApproved)
+	// Everyone approved except SuperAdmin and Students counts as alumni (Admins/Moderators are alumni too).
+	_ = h.DB.Get(&alumniCount, `SELECT COUNT(*) FROM users WHERE role_id NOT IN (?, ?) AND status = ?`, models.RoleSuperAdmin, models.RoleStudent, models.StatusApproved)
 	_ = h.DB.Get(&batchCount, `SELECT COUNT(DISTINCT batch_id) FROM alumni_profiles`)
 
 	httpx.JSON(w, http.StatusOK, map[string]any{
