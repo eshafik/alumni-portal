@@ -49,20 +49,10 @@ func (h *FeedHandler) state(userID int64) feedState {
 	return s
 }
 
-// unionSQL returns the enabled sources as one derived table with a computed `read` column.
-func unionSQL(s feedState) string {
-	parts := []string{}
-	for _, c := range []struct {
-		on  bool
-		key string
-	}{{s.Notices, "notice"}, {s.Events, "event"}, {s.Jobs, "job"}} {
-		if c.on {
-			parts = append(parts, feedSources[c.key])
-		}
-	}
-	if len(parts) == 0 {
-		return ""
-	}
+// unionSQL returns every source (the bell always shows all notices/events/jobs; the category
+// preferences only choose which ones push alerts) as one derived table with a computed `read` column.
+func unionSQL() string {
+	parts := []string{feedSources["notice"], feedSources["event"], feedSources["job"]}
 	// r.read_at >= f.created_at: SQLite reuses the ids of deleted rows, so a read mark left over
 	// from a deleted item must never mark a new item with the same id as read.
 	return `(SELECT f.*, (f.created_at <= :rb OR EXISTS (SELECT 1 FROM content_reads r
@@ -72,10 +62,7 @@ func unionSQL(s feedState) string {
 }
 
 func (h *FeedHandler) unreadCount(userID int64, s feedState) int {
-	u := unionSQL(s)
-	if u == "" {
-		return 0
-	}
+	u := unionSQL()
 	q, args, err := sqlx.Named(`SELECT COUNT(*) FROM `+u+` t WHERE t.read = 0`, map[string]any{"rb": s.ReadBefore, "uid": userID})
 	if err != nil {
 		return 0
@@ -101,12 +88,10 @@ func (h *FeedHandler) List(w http.ResponseWriter, r *http.Request) {
 	s := h.state(u.ID)
 	pg := httpx.ParsePagination(r)
 	items := []feedItem{}
-	if src := unionSQL(s); src != "" {
-		q, args, err := sqlx.Named(`SELECT * FROM `+src+` t ORDER BY t.created_at DESC, t.id DESC LIMIT :lim OFFSET :off`,
-			map[string]any{"rb": s.ReadBefore, "uid": u.ID, "lim": pg.PageSize, "off": pg.Offset})
-		if err == nil {
-			_ = h.DB.Select(&items, q, args...)
-		}
+	q, args, err := sqlx.Named(`SELECT * FROM `+unionSQL()+` t ORDER BY t.created_at DESC, t.id DESC LIMIT :lim OFFSET :off`,
+		map[string]any{"rb": s.ReadBefore, "uid": u.ID, "lim": pg.PageSize, "off": pg.Offset})
+	if err == nil {
+		_ = h.DB.Select(&items, q, args...)
 	}
 	httpx.JSON(w, http.StatusOK, map[string]any{"items": items, "unreadCount": h.unreadCount(u.ID, s), "preferences": s})
 }

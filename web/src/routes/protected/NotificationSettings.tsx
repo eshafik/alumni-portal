@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { BellRing, Briefcase, CalendarDays, Loader2, Megaphone } from 'lucide-react'
 import { disablePush, enablePush, pushStatus, type PushStatus } from '../../lib/push'
-import { feedApi, refreshUnread, type FeedPreferences } from '../../lib/feed'
+import { feedApi, type FeedPreferences } from '../../lib/feed'
 import { Card, Loading } from '../../components/shared/ui'
 import { cn } from '../../lib/utils'
 
@@ -46,7 +46,6 @@ export default function NotificationSettings() {
     const next = { ...prefs, [key]: !prefs[key] }
     setPrefs(next)
     await feedApi.savePreferences(next)
-    refreshUnread(true)
     setSaved(true)
     setTimeout(() => setSaved(false), 1500)
   }
@@ -55,7 +54,7 @@ export default function NotificationSettings() {
     <div className="mx-auto max-w-xl">
       <div className="mb-5">
         <h1 className="text-2xl font-semibold text-slate-900">Notification settings</h1>
-        <p className="text-sm text-slate-500 mt-1">Choose what you get notified about. Changes save automatically.</p>
+        <p className="text-sm text-slate-500 mt-1">The bell always shows every new notice, event and job. Choose which ones also send a push alert. Changes save automatically.</p>
       </div>
       {push && push !== 'disabled-by-server' && push !== 'unsupported' && (
         <Card className="mb-4 p-0 overflow-hidden">
@@ -95,6 +94,7 @@ export default function NotificationSettings() {
           {pushError && <p className="px-5 pb-3 text-xs text-red-600">{pushError}</p>}
         </Card>
       )}
+      <h2 className="mb-2 px-1 text-sm font-medium text-slate-700">Send push alerts for</h2>
       <Card className="p-0 overflow-hidden">
         {!prefs ? (
           <div className="py-10">
