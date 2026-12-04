@@ -46,7 +46,7 @@ export default function NotificationSettings() {
     const next = { ...prefs, [key]: !prefs[key] }
     setPrefs(next)
     await feedApi.savePreferences(next)
-    refreshUnread()
+    refreshUnread(true)
     setSaved(true)
     setTimeout(() => setSaved(false), 1500)
   }

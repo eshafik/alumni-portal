@@ -12,10 +12,23 @@ import (
 func NewRouter() *chi.Mux {
 	r := chi.NewRouter()
 	r.Use(middleware.RequestID)
-	r.Use(middleware.Logger)
+	r.Use(quietLogger)
 	r.Use(middleware.Recoverer)
 	r.Use(RequireXRequestedWithOnMutations)
 	return r
+}
+
+// quietLogger is chi's request logger minus the bell's 15-second version poll, which would
+// otherwise flood the journal with identical lines.
+func quietLogger(next http.Handler) http.Handler {
+	logged := middleware.Logger(next)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/feed/version" {
+			next.ServeHTTP(w, r)
+			return
+		}
+		logged.ServeHTTP(w, r)
+	})
 }
 
 // RequireXRequestedWithOnMutations is a lightweight CSRF mitigation: since the SPA and API

@@ -33,7 +33,10 @@ export function NotificationBell() {
   const rootRef = useRef<HTMLDivElement>(null)
   const buttonRef = useRef<HTMLButtonElement>(null)
 
-  useEffect(() => setOpen(false), [location.pathname])
+  useEffect(() => {
+    setOpen(false)
+    refreshUnread() // every page change re-checks the count (throttled), push or no push
+  }, [location.pathname])
   useEffect(() => {
     initPush()
   }, [])
@@ -85,7 +88,7 @@ export function NotificationBell() {
   }
 
   const openItem = (item: FeedItem) => {
-    if (!item.read) feedApi.markRead(item.type, item.id).then(refreshUnread, () => {})
+    if (!item.read) feedApi.markRead(item.type, item.id).then(() => refreshUnread(true), () => {})
   }
 
   return (

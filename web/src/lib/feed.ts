@@ -31,8 +31,13 @@ export const feedApi = {
 }
 
 // Single shared unread-count store, so the desktop and mobile bells (both mounted, one hidden
-// by CSS) share one poller. Polls only while the tab is visible; refreshes on focus.
-const POLL_MS = 3 * 60 * 1000
+// by CSS) share one poller. The bell works with or without push. Every 15s while the tab is
+// visible it asks GET /api/feed/version (a few bytes from server memory, no DB) and fetches the
+// real unread count only when that changes; it also refreshes on load, page change and focus.
+// Throttled so bursts of triggers (two bells, focus + visibility) cost one request.
+const POLL_MS = 15 * 1000
+const MIN_GAP_MS = 5 * 1000
+let lastFetch = 0
 let unread = 0
 let timer: ReturnType<typeof setInterval> | null = null
 let users = 0
@@ -43,8 +48,11 @@ export function setUnread(n: number) {
   listeners.forEach((l) => l())
 }
 
-export async function refreshUnread() {
+// force: skip the throttle (a push just arrived, preferences changed, items marked read).
+export async function refreshUnread(force = false) {
   if (document.visibilityState !== 'visible') return
+  if (!force && Date.now() - lastFetch < MIN_GAP_MS) return
+  lastFetch = Date.now()
   try {
     setUnread((await api.get<{ unreadCount: number }>('/api/feed/unread-count')).unreadCount)
   } catch {
@@ -52,13 +60,27 @@ export async function refreshUnread() {
   }
 }
 
-const onVisible = () => document.visibilityState === 'visible' && refreshUnread()
+const onVisible = () => refreshUnread()
+
+let seenVersion: number | null = null
+async function checkVersion() {
+  if (document.visibilityState !== 'visible') return
+  try {
+    const { v } = await api.get<{ v: number }>('/api/feed/version')
+    if (seenVersion !== null && v !== seenVersion) refreshUnread(true)
+    seenVersion = v
+  } catch {
+    /* offline — next tick retries */
+  }
+}
 
 function start() {
   if (users++ > 0) return
   refreshUnread()
-  timer = setInterval(refreshUnread, POLL_MS)
+  checkVersion()
+  timer = setInterval(checkVersion, POLL_MS)
   document.addEventListener('visibilitychange', onVisible)
+  window.addEventListener('focus', onVisible)
 }
 
 function stop() {
@@ -66,6 +88,7 @@ function stop() {
   if (timer) clearInterval(timer)
   timer = null
   document.removeEventListener('visibilitychange', onVisible)
+  window.removeEventListener('focus', onVisible)
 }
 
 export function useUnreadCount(enabled: boolean) {
@@ -89,7 +112,7 @@ export function useMarkRead(type: FeedType, id: number | undefined) {
   const approved = user?.status === 'approved'
   useEffect(() => {
     if (!approved || !id) return
-    feedApi.markRead(type, id).then(refreshUnread, () => {})
+    feedApi.markRead(type, id).then(() => refreshUnread(true), () => {})
   }, [approved, type, id])
 }
 

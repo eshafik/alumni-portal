@@ -107,11 +107,13 @@ func main() {
 	outreachHandler := &handlers.OutreachHandler{DB: dbx, Cfg: cfg}
 
 	r := httpx.NewRouter()
+	r.Use(handlers.BumpFeedOnWrite)
 
 	requireAuth := auth.RequireAuth(dbx)
 
 	r.Get("/api/health", healthHandler.Health)
 	r.Get("/api/push/config", pushHandler.Config)
+	r.Get("/api/feed/version", handlers.FeedVersion)
 
 	r.Route("/api/auth", func(r chi.Router) {
 		r.Post("/signup", authHandler.Signup)

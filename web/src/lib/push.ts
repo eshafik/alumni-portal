@@ -88,7 +88,7 @@ export async function initPush() {
   if (initDone || !('serviceWorker' in navigator)) return
   initDone = true
   navigator.serviceWorker.addEventListener('message', (e) => {
-    if (e.data?.type === 'feed-refresh') refreshUnread()
+    if (e.data?.type === 'feed-refresh') refreshUnread(true)
   })
   // Default on: if the browser already allows notifications and the member hasn't opted out,
   // (re)register this device for the logged-in account — no prompt, no tap needed.

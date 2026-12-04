@@ -3,8 +3,10 @@ package handlers
 import (
 	"net/http"
 	"strings"
+	"sync/atomic"
 	"time"
 
+	"github.com/go-chi/chi/v5/middleware"
 	"github.com/jmoiron/sqlx"
 
 	"alumni-portal/internal/auth"
@@ -176,4 +178,42 @@ func eventPushBody(e models.Event) string {
 		body += " · " + e.Venue
 	}
 	return body
+}
+
+// Near-real-time bell without websockets: an in-memory version number that changes whenever a
+// notice, event or job is written. Open tabs poll GET /api/feed/version (no auth, no DB — a few
+// bytes from memory) and only fetch their unread count when it changes.
+// ponytail: per-process counter; fine for one process per instance, use a DB value if ever
+// running several processes behind one site.
+var feedVersion atomic.Int64
+
+func init() { feedVersion.Store(time.Now().UnixMilli()) }
+
+// FeedVersion: GET /api/feed/version
+func FeedVersion(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	httpx.JSON(w, http.StatusOK, map[string]int64{"v": feedVersion.Load()})
+}
+
+var feedWritePrefixes = []string{"/api/notices", "/api/jobs", "/api/admin/events"}
+
+// BumpFeedOnWrite bumps the version after any successful write under the notice/job/event APIs,
+// so new paths are covered without remembering to call anything.
+func BumpFeedOnWrite(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodGet || r.Method == http.MethodHead {
+			next.ServeHTTP(w, r)
+			return
+		}
+		ww := middleware.NewWrapResponseWriter(w, r.ProtoMajor)
+		next.ServeHTTP(ww, r)
+		if ww.Status() < 300 {
+			for _, p := range feedWritePrefixes {
+				if strings.HasPrefix(r.URL.Path, p) {
+					feedVersion.Add(1)
+					break
+				}
+			}
+		}
+	})
 }
