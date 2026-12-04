@@ -3,6 +3,7 @@ package handlers
 import (
 	"github.com/jmoiron/sqlx"
 
+	"alumni-portal/internal/push"
 	"alumni-portal/internal/storage"
 )
 
@@ -59,4 +60,16 @@ func upsertCurrentEmployment(db *sqlx.DB, alumniProfileID int64, title, companyN
 	_, err = db.Exec(`INSERT INTO employment_history (alumni_profile_id, company_id, title, is_current) VALUES (?, ?, ?, 1)`,
 		alumniProfileID, companyID, title)
 	return err
+}
+
+// queuePush enqueues a topic push for new content, using the institution logo as the icon.
+// No-op when push isn't configured (svc == nil) or the poster unticked "Send push notification"
+// (send == false; nil = default on, e.g. older clients).
+func queuePush(send *bool, svc *push.Service, db *sqlx.DB, store storage.Driver, category, title, body, link string) {
+	if svc == nil || (send != nil && !*send) {
+		return
+	}
+	var logoID *int64
+	_ = db.Get(&logoID, `SELECT logo_attachment_id FROM institutions LIMIT 1`)
+	svc.Enqueue(category, title, body, link, attachmentURL(db, store, logoID))
 }

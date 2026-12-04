@@ -15,12 +15,14 @@ import (
 	"alumni-portal/internal/httpx"
 	"alumni-portal/internal/mailer"
 	"alumni-portal/internal/models"
+	"alumni-portal/internal/push"
 	"alumni-portal/internal/storage"
 )
 
 type AdminHandler struct {
 	DB      *sqlx.DB
 	Storage storage.Driver
+	Push    *push.Service
 }
 
 // --- User management ---
@@ -179,6 +181,13 @@ func (h *AdminHandler) UpdateUserStatus(w http.ResponseWriter, r *http.Request) 
 		_, _ = h.DB.Exec(`DELETE FROM sessions WHERE user_id = ?`, targetID)
 	}
 	audit.Log(h.DB, actor.InstitutionID, &actor.ID, "user.status_changed", "user", &targetID, before, req)
+	if req.Status != models.StatusApproved {
+		// Suspended/rejected members stop receiving pushes (titles can be members-only).
+		var tokens []string
+		_ = h.DB.Select(&tokens, `SELECT token FROM push_tokens WHERE user_id = ?`, targetID)
+		_, _ = h.DB.Exec(`DELETE FROM push_tokens WHERE user_id = ?`, targetID)
+		go h.Push.RemoveTokens(tokens)
+	}
 	httpx.JSON(w, http.StatusOK, map[string]string{"message": "status updated"})
 }
 

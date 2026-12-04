@@ -19,6 +19,7 @@ const emptyForm = {
   registrationDeadline: '',
   capacity: '',
   isPublic: true,
+  sendPush: true,
   registrationUrl: '',
   responseUrl: '',
 }
@@ -61,6 +62,7 @@ export default function AdminEvents() {
     setError('')
     const detail = await adminEventsApi.getById(ev.id)
     setForm({
+      sendPush: false,
       title: detail.title,
       description: detail.description,
       coverAttachmentId: detail.coverAttachmentId ?? null,
@@ -98,6 +100,7 @@ export default function AdminEvents() {
         isPublic: form.isPublic,
         registrationUrl: form.registrationUrl || null,
         responseUrl: form.responseUrl || null,
+        sendPush: form.sendPush,
       }
       if (editingId !== null) {
         await adminEventsApi.update(editingId, payload)
@@ -179,6 +182,13 @@ export default function AdminEvents() {
             Public event
           </label>
           <p className="text-xs text-slate-400 -mt-3">Unchecked events are only visible to logged-in, approved members.</p>
+
+          {editingId === null && (
+            <label className="flex items-center gap-2 text-sm text-slate-700">
+              <input type="checkbox" checked={form.sendPush} onChange={(e) => setForm((f) => ({ ...f, sendPush: e.target.checked }))} />
+              Send push notification to members
+            </label>
+          )}
 
           <div>
             <span className="text-sm font-medium text-slate-700 block mb-1.5">Registration link (optional)</span>

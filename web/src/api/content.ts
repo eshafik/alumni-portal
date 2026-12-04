@@ -30,6 +30,7 @@ export const eventsApi = {
 }
 
 export interface UpsertEventPayload {
+  sendPush?: boolean
   title: string
   description: string
   coverAttachmentId: number | null
@@ -71,6 +72,7 @@ export const noticesApi = {
 }
 
 export interface UpsertNoticePayload {
+  sendPush?: boolean
   title: string
   body: string
   importance: 'normal' | 'important' | 'urgent'
@@ -86,6 +88,7 @@ export const adminNoticesApi = {
 }
 
 export interface CreateJobPayload {
+  sendPush?: boolean
   title: string
   companyName: string
   location: string

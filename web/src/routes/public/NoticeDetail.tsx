@@ -4,6 +4,7 @@ import { Pin, Pencil, Trash2, Loader2 } from 'lucide-react'
 import { noticesApi, adminNoticesApi } from '../../api/content'
 import { ApiError } from '../../api/client'
 import { useAuth } from '../../hooks/useAuth'
+import { useMarkRead } from '../../lib/feed'
 import { useConfirm } from '../../hooks/useConfirm'
 import { ROLE } from '../../types/api'
 import type { Notice } from '../../types/api'
@@ -19,6 +20,7 @@ export default function NoticeDetail() {
   const isAdmin = user?.roleId === ROLE.Admin || user?.roleId === ROLE.SuperAdmin
 
   const [notice, setNotice] = useState<Notice | null>(null)
+  useMarkRead('notice', notice?.id)
   const [loading, setLoading] = useState(true)
   const [editing, setEditing] = useState(false)
   const [form, setForm] = useState({

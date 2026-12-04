@@ -110,3 +110,27 @@ body {
     transition: none;
   }
 }
+
+/* Tailwind v4 preflight resets buttons to the default arrow cursor; clickable controls should
+   show the hand everywhere. */
+@layer base {
+  button:not(:disabled),
+  [role='button']:not([aria-disabled='true']),
+  [role='switch'],
+  summary {
+    cursor: pointer;
+  }
+}
+
+/* Notification bell: one short swing when there's something unread. */
+@keyframes bell-ring {
+  0%, 100% { transform: rotate(0); }
+  15% { transform: rotate(14deg); }
+  30% { transform: rotate(-12deg); }
+  45% { transform: rotate(8deg); }
+  60% { transform: rotate(-5deg); }
+  75% { transform: rotate(2deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  [class*='bell-ring'] { animation: none !important; }
+}

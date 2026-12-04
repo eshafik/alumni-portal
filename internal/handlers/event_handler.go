@@ -15,10 +15,12 @@ import (
 	"alumni-portal/internal/auth"
 	"alumni-portal/internal/httpx"
 	"alumni-portal/internal/models"
+	"alumni-portal/internal/push"
 	"alumni-portal/internal/storage"
 )
 
 type EventHandler struct {
+	Push          *push.Service
 	DB            *sqlx.DB
 	Storage       storage.Driver
 	PublicBaseURL string
@@ -118,6 +120,7 @@ func slugify(title string) string {
 }
 
 type upsertEventRequest struct {
+	SendPush             *bool   `json:"sendPush"`
 	Title                string  `json:"title"`
 	Description          string  `json:"description"`
 	CoverAttachmentID    *int64  `json:"coverAttachmentId"`
@@ -175,6 +178,7 @@ func (h *EventHandler) Create(w http.ResponseWriter, r *http.Request) {
 	_ = h.DB.Get(&event, `SELECT * FROM events WHERE id = ?`, id)
 	syncEventFTS(h.DB, id)
 	audit.Log(h.DB, u.InstitutionID, &u.ID, "event.created", "event", &id, nil, event)
+	queuePush(req.SendPush, h.Push, h.DB, h.Storage, "events", "New event: "+event.Title, eventPushBody(event), "/events/"+event.Slug)
 	httpx.JSON(w, http.StatusCreated, event)
 }
 

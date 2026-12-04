@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
@@ -13,10 +14,12 @@ import (
 	"alumni-portal/internal/httpx"
 	"alumni-portal/internal/mailer"
 	"alumni-portal/internal/models"
+	"alumni-portal/internal/push"
 	"alumni-portal/internal/storage"
 )
 
 type NoticeHandler struct {
+	Push    *push.Service
 	DB      *sqlx.DB
 	Storage storage.Driver
 }
@@ -99,6 +102,7 @@ func (h *NoticeHandler) Get(w http.ResponseWriter, r *http.Request) {
 }
 
 type upsertNoticeRequest struct {
+	SendPush          *bool  `json:"sendPush"`
 	Title             string `json:"title"`
 	Body              string `json:"body"`
 	Importance        string `json:"importance"` // normal|important|urgent
@@ -107,10 +111,9 @@ type upsertNoticeRequest struct {
 	ImageAttachmentID *int64 `json:"imageAttachmentId"`
 }
 
-// Create publishes immediately (Admin/SuperAdmin only route). Important/urgent notices fan
-// out an in-app + email notification to every approved member — these are not user-optional,
-// matching the spec's "users should not accidentally disable mandatory notices" rule; only
-// the 'normal' importance tier respects per-user notification preferences.
+// Create publishes immediately (Admin/SuperAdmin only route). Important/urgent notices are also
+// emailed to every approved member (not user-optional). Every notice shows in the bell feed and,
+// unless the poster unticks it, goes out as a push to members subscribed to notices.
 func (h *NoticeHandler) Create(w http.ResponseWriter, r *http.Request) {
 	u := auth.CurrentUser(r)
 	var req upsertNoticeRequest
@@ -136,6 +139,8 @@ func (h *NoticeHandler) Create(w http.ResponseWriter, r *http.Request) {
 	if req.Importance == "important" || req.Importance == "urgent" {
 		h.notifyAllMembers(n)
 	}
+	// Title only in the push body: non-public notices stay inside the portal.
+	queuePush(req.SendPush, h.Push, h.DB, h.Storage, "notices", noticePushTitle(n), "Tap to read the full notice", fmt.Sprintf("/notices/%d", n.ID))
 	httpx.JSON(w, http.StatusCreated, h.withImageURL(n))
 }
 
@@ -147,8 +152,6 @@ func (h *NoticeHandler) notifyAllMembers(n models.Notice) {
 	var members []member
 	_ = h.DB.Select(&members, `SELECT id, email FROM users WHERE institution_id = ? AND status = 'approved'`, n.InstitutionID)
 	for _, m := range members {
-		_, _ = h.DB.Exec(`INSERT INTO notifications (user_id, type, title, body, related_entity_type, related_entity_id)
-			VALUES (?, 'notice', ?, ?, 'notice', ?)`, m.UserID, n.Title, n.Body, n.ID)
 		mailer.Enqueue(h.DB, m.Email, "["+n.Importance+"] "+n.Title, "<p>"+n.Body+"</p>")
 	}
 }

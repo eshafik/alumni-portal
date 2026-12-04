@@ -5,6 +5,8 @@ import { useAuth } from '../../hooks/useAuth'
 import { useInstitution } from '../../hooks/useInstitution'
 import { ROLE } from '../../types/api'
 import { Avatar, Button } from '../shared/ui'
+import { NotificationBell } from './NotificationBell'
+import { PushPrompt } from './PushPrompt'
 
 // Public/anonymous visitors see only institutional content links; Alumni/Jobs/Business
 // Directory/Students are member-only features (gated behind approved membership on the backend
@@ -62,6 +64,7 @@ export function Navbar() {
           <div className="flex items-center gap-2 shrink-0">
             {user ? (
               <>
+                {isApprovedMember && <NotificationBell />}
                 <Link to="/profile" className="flex items-center gap-2 text-sm text-slate-600 hover:text-slate-900 pl-1 pr-2 py-1 rounded-full hover:bg-slate-50">
                   <Avatar name={user.fullName} url={user.avatarUrl} size="sm" />
                   <span className="hidden lg:inline max-w-[140px] truncate">{user.fullName}</span>
@@ -108,9 +111,12 @@ export function Navbar() {
         <div className="flex-1" />
 
         {user ? (
-          <Link to="/profile" aria-label="My profile">
-            <Avatar name={user.fullName} url={user.avatarUrl} size="sm" />
-          </Link>
+          <div className="flex items-center gap-1">
+            {isApprovedMember && <NotificationBell />}
+            <Link to="/profile" aria-label="My profile">
+              <Avatar name={user.fullName} url={user.avatarUrl} size="sm" />
+            </Link>
+          </div>
         ) : (
           <button onClick={() => setOpen(!open)} className="p-1 text-slate-700" aria-label="Toggle menu">
             {open ? <X size={22} /> : <Menu size={22} />}
@@ -121,6 +127,8 @@ export function Navbar() {
       {/* Minimal fallback panel for the one case the tab bar/More sheet don't cover: an
           anonymous visitor wanting Login/Signup without opening the full More sheet. Logged-in
           users get everything via the bottom tab bar's More button instead. */}
+      {isApprovedMember && <PushPrompt />}
+
       {open && !user && (
         <div className="md:hidden fixed inset-x-0 top-[calc(52px+var(--safe-top))] z-40 border-b border-slate-200 bg-white px-4 py-3 flex flex-col gap-2 shadow-sm">
           <Link to="/login" onClick={() => setOpen(false)}>

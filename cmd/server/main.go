@@ -23,6 +23,7 @@ import (
 	"alumni-portal/internal/mailer"
 	"alumni-portal/internal/models"
 	"alumni-portal/internal/outreach"
+	"alumni-portal/internal/push"
 	"alumni-portal/internal/storage"
 	web "alumni-portal/web"
 )
@@ -74,6 +75,17 @@ func main() {
 	stopOutreach := make(chan struct{})
 	go outreachSender.Run(dbx, 5*time.Second, stopOutreach)
 
+	// FCM web push (optional): nil service = disabled, every call becomes a no-op.
+	var pushSvc *push.Service
+	if pc, err := push.New(cfg.FirebaseCredentialsFile); err != nil {
+		log.Printf("push disabled: %v", err)
+	} else if pc != nil {
+		pushSvc = &push.Service{Client: pc, Prefix: cfg.PushTopicPrefix, DB: dbx}
+		stopPush := make(chan struct{})
+		go pushSvc.Run(3*time.Second, stopPush)
+		log.Printf("push enabled: project=%s topics=%s-*", pc.ProjectID(), cfg.PushTopicPrefix)
+	}
+
 	secureCookies := cfg.AppEnv == "production"
 
 	authHandler := &handlers.AuthHandler{DB: dbx, Storage: store, Secure: secureCookies}
@@ -81,15 +93,16 @@ func main() {
 	healthHandler := &handlers.HealthHandler{DB: dbx}
 	alumniHandler := &handlers.AlumniHandler{DB: dbx, Storage: store}
 	studentHandler := &handlers.StudentHandler{DB: dbx, Storage: store}
-	adminHandler := &handlers.AdminHandler{DB: dbx, Storage: store}
+	adminHandler := &handlers.AdminHandler{DB: dbx, Storage: store, Push: pushSvc}
 	committeeHandler := &handlers.CommitteeHandler{DB: dbx, Storage: store}
 	galleryHandler := &handlers.GalleryHandler{DB: dbx, Storage: store}
 	postHandler := &handlers.PostHandler{DB: dbx}
-	jobHandler := &handlers.JobHandler{DB: dbx, Storage: store}
-	noticeHandler := &handlers.NoticeHandler{DB: dbx, Storage: store}
-	eventHandler := &handlers.EventHandler{DB: dbx, Storage: store, PublicBaseURL: cfg.PublicBaseURL}
+	jobHandler := &handlers.JobHandler{Push: pushSvc, DB: dbx, Storage: store}
+	noticeHandler := &handlers.NoticeHandler{Push: pushSvc, DB: dbx, Storage: store}
+	eventHandler := &handlers.EventHandler{Push: pushSvc, DB: dbx, Storage: store, PublicBaseURL: cfg.PublicBaseURL}
 	businessHandler := &handlers.BusinessHandler{DB: dbx, Storage: store}
-	notificationHandler := &handlers.NotificationHandler{DB: dbx}
+	feedHandler := &handlers.FeedHandler{DB: dbx, Push: pushSvc}
+	pushHandler := &handlers.PushHandler{DB: dbx, Push: pushSvc, Cfg: cfg}
 	uploadHandler := &handlers.UploadHandler{DB: dbx, Storage: store}
 	outreachHandler := &handlers.OutreachHandler{DB: dbx, Cfg: cfg}
 
@@ -98,6 +111,7 @@ func main() {
 	requireAuth := auth.RequireAuth(dbx)
 
 	r.Get("/api/health", healthHandler.Health)
+	r.Get("/api/push/config", pushHandler.Config)
 
 	r.Route("/api/auth", func(r chi.Router) {
 		r.Post("/signup", authHandler.Signup)
@@ -166,11 +180,14 @@ func main() {
 		r.Put("/api/businesses/{id}", businessHandler.Update)
 		r.Delete("/api/businesses/{id}", businessHandler.Delete)
 
-		r.Get("/api/notifications", notificationHandler.List)
-		r.Get("/api/notifications/unread-count", notificationHandler.UnreadCount)
-		r.Put("/api/notifications/{id}/read", notificationHandler.MarkRead)
-		r.Get("/api/notification-preferences", notificationHandler.GetPreferences)
-		r.Put("/api/notification-preferences", notificationHandler.UpdatePreference)
+		r.Post("/api/push/subscribe", pushHandler.Subscribe)
+		r.Post("/api/push/unsubscribe", pushHandler.Unsubscribe)
+		r.Get("/api/feed", feedHandler.List)
+		r.Get("/api/feed/unread-count", feedHandler.UnreadCount)
+		r.Post("/api/feed/read", feedHandler.MarkRead)
+		r.Post("/api/feed/read-all", feedHandler.MarkAllRead)
+		r.Get("/api/feed/preferences", feedHandler.GetPreferences)
+		r.Put("/api/feed/preferences", feedHandler.UpdatePreferences)
 	})
 
 	r.Group(func(r chi.Router) {

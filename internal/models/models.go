@@ -287,18 +287,6 @@ type Business struct {
 	CreatedAt        string `db:"created_at" json:"createdAt"`
 }
 
-type Notification struct {
-	ID                int64   `db:"id" json:"id"`
-	UserID            int64   `db:"user_id" json:"userId"`
-	Type              string  `db:"type" json:"type"`
-	Title             string  `db:"title" json:"title"`
-	Body              string  `db:"body" json:"body"`
-	RelatedEntityType string  `db:"related_entity_type" json:"relatedEntityType,omitempty"`
-	RelatedEntityID   *int64  `db:"related_entity_id" json:"relatedEntityId,omitempty"`
-	ReadAt            *string `db:"read_at" json:"readAt,omitempty"`
-	CreatedAt         string  `db:"created_at" json:"createdAt"`
-}
-
 type OTP struct {
 	ID         int64   `db:"id" json:"id"`
 	Email      string  `db:"email" json:"email"`

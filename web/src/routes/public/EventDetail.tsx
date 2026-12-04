@@ -4,6 +4,7 @@ import { Share2, ExternalLink, CalendarDays, MapPin, Clock, Users } from 'lucide
 import { eventsApi } from '../../api/content'
 import { ApiError } from '../../api/client'
 import { useAuth } from '../../hooks/useAuth'
+import { useMarkRead } from '../../lib/feed'
 import type { Event } from '../../types/api'
 import { Button, Card, Loading } from '../../components/shared/ui'
 import { normalizeExternalUrl } from '../../lib/utils'
@@ -12,6 +13,7 @@ export default function EventDetail() {
   const { slug } = useParams()
   const { user } = useAuth()
   const [event, setEvent] = useState<Event | null>(null)
+  useMarkRead('event', event?.id)
   const [registeredCount, setRegisteredCount] = useState(0)
   const [loading, setLoading] = useState(true)
   const [status, setStatus] = useState<string | null>(null)

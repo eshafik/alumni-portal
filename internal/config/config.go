@@ -34,6 +34,16 @@ type Config struct {
 	SuperAdminPassword string
 	Timezone           string
 
+	// FCM web push. Push is off unless FirebaseCredentialsFile is set. The web values are public
+	// (served to browsers); the credentials file is the secret service-account JSON.
+	FirebaseCredentialsFile string
+	FirebaseAPIKey          string
+	FirebaseProjectID       string
+	FirebaseSenderID        string
+	FirebaseAppID           string
+	FirebaseVAPIDKey        string
+	PushTopicPrefix         string
+
 	OutreachEmailEnable bool
 	OutreachSMSEnable   bool
 	EmailCostPerUnit    float64
@@ -88,12 +98,19 @@ func Load() Config {
 		SuperAdminPassword: getEnv("SUPERADMIN_PASSWORD", ""),
 		Timezone:           getEnv("TIMEZONE", "Asia/Dhaka"),
 
-		OutreachEmailEnable: getEnvBool("OUTREACH_EMAIL_ENABLE", false),
-		OutreachSMSEnable:   getEnvBool("OUTREACH_SMS_ENABLE", false),
-		EmailCostPerUnit:    getEnvFloat("EMAIL_COST_PER_UNIT", 1),
-		EmailCostCurrency:   getEnv("EMAIL_COST_CURRENCY", "BDT"),
-		SMSCostPerUnit:      getEnvFloat("SMS_COST_PER_UNIT", 0.5),
-		SMSCostCurrency:     getEnv("SMS_COST_CURRENCY", "BDT"),
+		FirebaseCredentialsFile: getEnv("FIREBASE_CREDENTIALS_FILE", ""),
+		FirebaseAPIKey:          getEnv("FIREBASE_API_KEY", ""),
+		FirebaseProjectID:       getEnv("FIREBASE_PROJECT_ID", ""),
+		FirebaseSenderID:        getEnv("FIREBASE_SENDER_ID", ""),
+		FirebaseAppID:           getEnv("FIREBASE_APP_ID", ""),
+		FirebaseVAPIDKey:        getEnv("FIREBASE_VAPID_KEY", ""),
+		PushTopicPrefix:         getEnv("PUSH_TOPIC_PREFIX", "portal"),
+		OutreachEmailEnable:     getEnvBool("OUTREACH_EMAIL_ENABLE", false),
+		OutreachSMSEnable:       getEnvBool("OUTREACH_SMS_ENABLE", false),
+		EmailCostPerUnit:        getEnvFloat("EMAIL_COST_PER_UNIT", 1),
+		EmailCostCurrency:       getEnv("EMAIL_COST_CURRENCY", "BDT"),
+		SMSCostPerUnit:          getEnvFloat("SMS_COST_PER_UNIT", 0.5),
+		SMSCostCurrency:         getEnv("SMS_COST_CURRENCY", "BDT"),
 
 		SMSDriver: getEnv("SMS_DRIVER", "twilio"),
 

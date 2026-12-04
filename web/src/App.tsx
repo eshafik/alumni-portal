@@ -39,6 +39,7 @@ import AdminEvents from './routes/admin/AdminEvents'
 import AdminCommittee from './routes/admin/AdminCommittee'
 import AdminUsers from './routes/admin/AdminUsers'
 import Install from './routes/public/Install'
+import NotificationSettings from './routes/protected/NotificationSettings'
 import AdminAuditLog from './routes/admin/AdminAuditLog'
 import AdminOutreach from './routes/admin/AdminOutreach'
 import AdminOutreachDetail from './routes/admin/AdminOutreachDetail'
@@ -76,6 +77,7 @@ export default function App() {
 
               <Route element={<RequireApproved />}>
                 <Route path="profile" element={<Profile />} />
+                <Route path="settings/notifications" element={<NotificationSettings />} />
                 <Route path="complete-profile" element={<CompleteProfile />} />
                 <Route path="jobs/new" element={<JobCreate />} />
                 <Route path="jobs/:id/edit" element={<JobCreate />} />

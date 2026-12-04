@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import { authApi } from '../api/auth'
 import { ApiError } from '../api/client'
+import { disablePush } from '../lib/push'
 import type { User } from '../types/api'
 
 interface AuthContextValue {
@@ -35,6 +36,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const logout = async () => {
+    await disablePush(false) // stop this account's pushes on this device; not an opt-out
     await authApi.logout()
     setUser(null)
   }

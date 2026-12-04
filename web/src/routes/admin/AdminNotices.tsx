@@ -14,6 +14,7 @@ const emptyForm = {
   importance: 'normal' as 'normal' | 'important' | 'urgent',
   pinned: false,
   isPublic: false,
+  sendPush: true,
   imageAttachmentId: null as number | null,
 }
 
@@ -86,6 +87,10 @@ export default function AdminNotices() {
               <label className="flex items-center gap-1.5">
                 <input type="checkbox" checked={form.isPublic} onChange={(e) => setForm((f) => ({ ...f, isPublic: e.target.checked }))} />
                 Public (visible without login)
+              </label>
+              <label className="flex items-center gap-1.5">
+                <input type="checkbox" checked={form.sendPush} onChange={(e) => setForm((f) => ({ ...f, sendPush: e.target.checked }))} />
+                Send push notification
               </label>
             </div>
           </div>

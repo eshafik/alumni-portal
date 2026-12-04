@@ -8,3 +8,6 @@ web/dev-dist/
 .env
 .DS_Store
 *.csv
+
+# Firebase service-account keys (secret)
+*firebase-adminsdk*.json

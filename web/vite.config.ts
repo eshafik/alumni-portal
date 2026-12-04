@@ -14,6 +14,8 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}'],
         navigateFallbackDenylist: [/^\/api\//, /^\/share\//, /^\/files\//],
+        // Web push handlers (push + notificationclick) live in public/push-sw.js.
+        importScripts: ['/push-sw.js'],
       },
       // Manifest is served dynamically at /api/manifest.webmanifest (see institution_handler.go's
       // GetManifest) so admin-configured name/logo apply without a rebuild — index.html links to

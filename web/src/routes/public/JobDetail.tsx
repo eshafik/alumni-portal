@@ -4,6 +4,7 @@ import { Pencil, Trash2 } from 'lucide-react'
 import { jobsApi } from '../../api/content'
 import { ApiError } from '../../api/client'
 import { useAuth } from '../../hooks/useAuth'
+import { useMarkRead } from '../../lib/feed'
 import { useConfirm } from '../../hooks/useConfirm'
 import { ROLE } from '../../types/api'
 import type { JobPost } from '../../types/api'
@@ -16,6 +17,7 @@ export default function JobDetail() {
   const { user } = useAuth()
   const confirm = useConfirm()
   const [job, setJob] = useState<JobPost | null>(null)
+  useMarkRead('job', job?.id)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 

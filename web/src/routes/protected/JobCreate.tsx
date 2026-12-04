@@ -27,6 +27,7 @@ export default function JobCreate() {
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
   const [loading, setLoading] = useState(isEditing)
+  const [sendPush, setSendPush] = useState(true)
 
   useEffect(() => {
     if (!id) return
@@ -58,7 +59,7 @@ export default function JobCreate() {
     setError('')
     setSaving(true)
     try {
-      const payload = { ...form, imageAttachmentId, deadline: form.deadline || null }
+      const payload = { ...form, imageAttachmentId, deadline: form.deadline || null, sendPush }
       const job = isEditing ? await jobsApi.update(Number(id), payload) : await jobsApi.create(payload)
       navigate(`/jobs/${job.id}`)
     } catch (err) {
@@ -124,6 +125,12 @@ export default function JobCreate() {
             />
           </fieldset>
 
+          {!isEditing && (
+            <label className="flex items-center gap-2 text-sm text-slate-700">
+              <input type="checkbox" checked={sendPush} onChange={(e) => setSendPush(e.target.checked)} />
+              Send push notification to members
+            </label>
+          )}
           {error && <p className="text-sm text-red-600">{error}</p>}
           <Button type="submit" disabled={saving}>
             {saving && <Loader2 size={15} className="mr-1.5 animate-spin" />}

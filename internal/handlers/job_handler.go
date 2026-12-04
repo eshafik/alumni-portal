@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
@@ -10,12 +11,13 @@ import (
 
 	"alumni-portal/internal/auth"
 	"alumni-portal/internal/httpx"
-	"alumni-portal/internal/mailer"
 	"alumni-portal/internal/models"
+	"alumni-portal/internal/push"
 	"alumni-portal/internal/storage"
 )
 
 type JobHandler struct {
+	Push    *push.Service
 	DB      *sqlx.DB
 	Storage storage.Driver
 }
@@ -88,6 +90,7 @@ func (h *JobHandler) Get(w http.ResponseWriter, r *http.Request) {
 }
 
 type createJobRequest struct {
+	SendPush          *bool   `json:"sendPush"`
 	Title             string  `json:"title"`
 	CompanyName       string  `json:"companyName"`
 	Location          string  `json:"location"`
@@ -129,7 +132,7 @@ func (h *JobHandler) Create(w http.ResponseWriter, r *http.Request) {
 	_ = h.DB.Get(&job, `SELECT * FROM job_posts WHERE id = ?`, id)
 	syncJobFTS(h.DB, id)
 
-	h.notifySubscribers(job)
+	queuePush(req.SendPush, h.Push, h.DB, h.Storage, "jobs", "New job: "+job.Title, job.CompanyName, fmt.Sprintf("/jobs/%d", job.ID))
 	httpx.JSON(w, http.StatusCreated, job)
 }
 
@@ -194,22 +197,4 @@ func (h *JobHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	}
 	_, _ = h.DB.Exec(`DELETE FROM job_posts_fts WHERE rowid = ?`, id)
 	httpx.JSON(w, http.StatusOK, map[string]string{"message": "job deleted"})
-}
-
-func (h *JobHandler) notifySubscribers(job models.JobPost) {
-	type subscriber struct {
-		UserID int64  `db:"user_id"`
-		Email  string `db:"email"`
-	}
-	var subs []subscriber
-	_ = h.DB.Select(&subs, `SELECT u.id AS user_id, u.email FROM users u
-		JOIN notification_preferences np ON np.user_id = u.id
-		WHERE np.category = 'job_alert' AND np.enabled = 1 AND u.status = 'approved'`)
-	for _, s := range subs {
-		_, _ = h.DB.Exec(`INSERT INTO notifications (user_id, type, title, body, related_entity_type, related_entity_id)
-			VALUES (?, 'job_alert', ?, ?, 'job_post', ?)`,
-			s.UserID, "New job opportunity: "+job.Title, job.CompanyName, job.ID)
-		mailer.Enqueue(h.DB, s.Email, "New job opportunity: "+job.Title,
-			"<p>A new job has been posted: <strong>"+job.Title+"</strong> at "+job.CompanyName+".</p>")
-	}
 }
