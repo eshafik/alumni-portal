@@ -329,6 +329,15 @@ func main() {
 			indexHandler(w, req)
 			return
 		}
+		// Vite's /assets/ files have content hashes in their names, so they never change.
+		// Everything else (sw.js, registerSW.js, push-sw.js, icons) keeps a fixed name: it must
+		// be revalidated, or Cloudflare/browsers keep serving an old service worker for hours
+		// and the app stays on the previous release.
+		if strings.HasPrefix(req.URL.Path, "/assets/") {
+			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+		} else {
+			w.Header().Set("Cache-Control", "no-cache")
+		}
 		fileServer.ServeHTTP(w, req)
 	})
 

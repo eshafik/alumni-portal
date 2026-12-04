@@ -1,4 +1,5 @@
 import { BrowserRouter, Routes, Route } from 'react-router-dom'
+import { useReloadOnUpdate } from './lib/appUpdate'
 import { AuthProvider } from './hooks/useAuth'
 import { InstitutionProvider } from './hooks/useInstitution'
 import { ConfirmProvider } from './hooks/useConfirm'
@@ -46,9 +47,15 @@ import AdminAuditLog from './routes/admin/AdminAuditLog'
 import AdminOutreach from './routes/admin/AdminOutreach'
 import AdminOutreachDetail from './routes/admin/AdminOutreachDetail'
 
+function ReloadOnUpdate() {
+  useReloadOnUpdate()
+  return null
+}
+
 export default function App() {
   return (
     <BrowserRouter>
+      <ReloadOnUpdate />
       <InstitutionProvider>
         <AuthProvider>
         <ConfirmProvider>
