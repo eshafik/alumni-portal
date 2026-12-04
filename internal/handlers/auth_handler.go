@@ -80,6 +80,10 @@ func (h *AuthHandler) validateSignup(w http.ResponseWriter, req *signupRequest) 
 	}
 
 	features := loadFeatures(h.DB, institutionID)
+	if req.AccountType == "student" && !features.AllowStudentSignup {
+		httpx.Error(w, http.StatusBadRequest, "student signup is not open; please sign up as alumni")
+		return 0, false
+	}
 	if !features.AskStudentID {
 		req.StudentID = ""
 	} else if req.AccountType == "student" && req.StudentID == "" {

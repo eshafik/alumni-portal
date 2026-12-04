@@ -22,6 +22,12 @@ export function ClosingCta() {
               Join Alumni Community
             </Button>
           </Link>
+          <p className="mt-4 text-sm text-white/80">
+            Already a member?{' '}
+            <Link to="/login" className="font-semibold text-white underline underline-offset-2">
+              Log in
+            </Link>
+          </p>
         </div>
       </div>
     </Reveal>

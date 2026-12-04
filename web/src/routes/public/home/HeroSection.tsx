@@ -89,9 +89,18 @@ export function HeroSection({ institution, gallery, description, showExploreButt
           </h1>
           <p className="text-white/80 max-w-xl mx-auto mb-8">{description}</p>
           <div className="flex flex-wrap justify-center gap-3">
-            <Link to="/signup">
-              <Button className="px-6 py-3 text-base rounded-full bg-white text-brand hover:bg-white/90 shadow-lg shadow-black/10">Join Alumni Community</Button>
-            </Link>
+            {!showExploreButton && (
+              <>
+                <Link to="/signup">
+                  <Button className="px-6 py-3 text-base rounded-full bg-white text-brand hover:bg-white/90 shadow-lg shadow-black/10">Join Alumni Community</Button>
+                </Link>
+                <Link to="/login">
+                  <Button variant="secondary" className="px-6 py-3 text-base rounded-full bg-white/10 text-white border border-white/30 hover:bg-white/20">
+                    Log in
+                  </Button>
+                </Link>
+              </>
+            )}
             {showExploreButton && (
               <Link to="/directory">
                 <Button variant="secondary" className="px-6 py-3 text-base rounded-full bg-white/10 text-white border border-white/30 hover:bg-white/20">

@@ -6,6 +6,7 @@ import { ApiError } from '../../api/client'
 import { useAuth } from '../../hooks/useAuth'
 import { Button, Card, Input } from '../../components/shared/ui'
 import { GoogleButton, OrDivider } from '../../components/auth/GoogleButton'
+import { AuthTabs } from '../../components/auth/AuthTabs'
 
 // Shown after returning from Google without a login (see GoogleAuthHandler.Callback).
 const GOOGLE_MESSAGES: Record<string, string> = {
@@ -40,8 +41,9 @@ export default function Login() {
 
   return (
     <div className="max-w-sm mx-auto py-12">
-      <h1 className="text-2xl font-semibold mb-6 text-center">Log in</h1>
+      <h1 className="text-2xl font-semibold mb-6 text-center">Welcome back</h1>
       <Card>
+        <AuthTabs />
         {googleMessage && <p className="mb-4 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">{googleMessage}</p>}
         <GoogleButton />
         <OrDivider text="or log in with email" />
@@ -62,18 +64,18 @@ export default function Login() {
             {loading ? 'Logging in...' : 'Log in'}
           </Button>
         </form>
-        <div className="mt-4 text-sm text-center text-slate-500 space-y-1">
-          <p>
-            <Link to="/forgot-password" className="text-brand">
-              Forgot password?
-            </Link>
-          </p>
-          <p>
-            No account?{' '}
-            <Link to="/signup" className="text-brand">
-              Join the alumni community
-            </Link>
-          </p>
+        <p className="mt-4 text-sm text-center">
+          <Link to="/forgot-password" className="text-brand">
+            Forgot password?
+          </Link>
+        </p>
+        <div className="mt-6 border-t border-slate-100 pt-5 text-center">
+          <p className="text-sm text-slate-500">New here?</p>
+          <Link to="/signup" replace>
+            <Button variant="secondary" className="mt-2 w-full">
+              Create an account
+            </Button>
+          </Link>
         </div>
       </Card>
     </div>

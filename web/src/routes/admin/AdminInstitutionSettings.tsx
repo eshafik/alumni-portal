@@ -40,6 +40,7 @@ export default function AdminInstitutionSettings() {
     faviconAttachmentId: undefined as number | undefined,
     showDepartment: true,
     askStudentId: true,
+    allowStudentSignup: false,
   })
   const [logoUrl, setLogoUrl] = useState('')
   const [logoUploading, setLogoUploading] = useState(false)
@@ -73,6 +74,7 @@ export default function AdminInstitutionSettings() {
         faviconAttachmentId: institution.faviconAttachmentId,
         showDepartment: institution.showDepartment !== false,
         askStudentId: institution.askStudentId !== false,
+        allowStudentSignup: institution.allowStudentSignup === true,
       })
       setLogoUrl(institution.logoUrl ?? '')
       setFaviconUrl(institution.faviconUrl ?? '')
@@ -287,6 +289,18 @@ export default function AdminInstitutionSettings() {
               <span>
                 <span className="font-medium text-slate-800">Ask for student ID</span>
                 <span className="block text-slate-500">When off, students can sign up without one.</span>
+              </span>
+            </label>
+            <label className="flex items-start gap-2.5">
+              <input
+                type="checkbox"
+                className="mt-0.5"
+                checked={form.allowStudentSignup}
+                onChange={(e) => setForm((f) => ({ ...f, allowStudentSignup: e.target.checked }))}
+              />
+              <span>
+                <span className="font-medium text-slate-800">Allow student signup</span>
+                <span className="block text-slate-500">Shows an Alumni / Student choice on the signup form. When off, everyone signs up as alumni; existing student accounts are kept.</span>
               </span>
             </label>
           </div>

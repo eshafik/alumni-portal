@@ -9,12 +9,14 @@ import { Button, Card, Input } from '../../components/shared/ui'
 import { PhoneInput } from '../../components/shared/PhoneInput'
 import { useFieldSettings } from '../../hooks/useInstitution'
 import { GoogleButton, OrDivider } from '../../components/auth/GoogleButton'
+import { AuthTabs } from '../../components/auth/AuthTabs'
 
 export default function Signup() {
   return (
     <div className="max-w-md mx-auto py-12">
       <h1 className="text-2xl font-semibold mb-6 text-center">Join the Alumni Community</h1>
       <Card>
+        <AuthTabs />
         <GoogleButton label="Sign up with Google" intent="signup" />
         <OrDivider text="or sign up with email" />
         <SignupForm />
@@ -52,7 +54,7 @@ export function SignupForm({ google }: { google?: GoogleIdentity }) {
   const [message, setMessage] = useState('')
   const [loading, setLoading] = useState(false)
   const navigate = useNavigate()
-  const { showDepartment, askStudentId } = useFieldSettings()
+  const { showDepartment, askStudentId, allowStudentSignup } = useFieldSettings()
 
   useEffect(() => {
     configApi.departments().then((d) => setDepartments(d ?? []))
@@ -111,18 +113,23 @@ export function SignupForm({ google }: { google?: GoogleIdentity }) {
   return (
     <form onSubmit={onSubmit} className="space-y-4">
       <fieldset disabled={loading} className="space-y-4">
-        <div className="flex gap-2">
-          {(['alumni', 'student'] as const).map((t) => (
-            <button
-              key={t}
-              type="button"
-              onClick={() => setAccountType(t)}
-              className={`flex-1 rounded-md border py-2 text-sm font-medium capitalize disabled:opacity-50 ${accountType === t ? 'border-brand bg-blue-50 text-brand' : 'border-slate-300 text-slate-600'}`}
-            >
-              {t}
-            </button>
-          ))}
-        </div>
+        {allowStudentSignup && (
+          <div>
+            <p className="mb-1.5 text-sm font-medium text-slate-700">I'm joining as</p>
+            <div className="flex gap-2">
+              {(['alumni', 'student'] as const).map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  onClick={() => setAccountType(t)}
+                  className={`flex-1 rounded-md border py-2 text-sm font-medium capitalize disabled:opacity-50 ${accountType === t ? 'border-brand bg-blue-50 text-brand' : 'border-slate-300 text-slate-600'}`}
+                >
+                  {t}
+                </button>
+              ))}
+              </div>
+          </div>
+        )}
         <Input placeholder="Full name" required value={fullName} onChange={(e) => setFullName(e.target.value)} />
         {google ? (
           <div className="flex items-center justify-between gap-2 rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm">

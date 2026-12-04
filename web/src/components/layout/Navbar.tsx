@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
-import { Menu, X, ChevronLeft, ChevronDown, UserRound, Bell, Shield, LogOut } from 'lucide-react'
+import { ChevronLeft, ChevronDown, UserRound, Bell, Shield, LogOut } from 'lucide-react'
 import { useAuth } from '../../hooks/useAuth'
 import { useInstitution } from '../../hooks/useInstitution'
 import { ROLE } from '../../types/api'
@@ -68,7 +68,6 @@ const navLinks = [
 export function Navbar() {
   const { user, logout } = useAuth()
   const { institution } = useInstitution()
-  const [open, setOpen] = useState(false)
   const location = useLocation()
   const navigate = useNavigate()
   const isApprovedMember = user?.status === 'approved'
@@ -184,29 +183,13 @@ export function Navbar() {
             </Link>
           </div>
         ) : (
-          <button onClick={() => setOpen(!open)} className="p-1 text-slate-700" aria-label="Toggle menu">
-            {open ? <X size={22} /> : <Menu size={22} />}
-          </button>
+          <Link to="/login" className="rounded-full border border-slate-300 px-4 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50">
+            Log in
+          </Link>
         )}
       </header>
 
-      {/* Minimal fallback panel for the one case the tab bar/More sheet don't cover: an
-          anonymous visitor wanting Login/Signup without opening the full More sheet. Logged-in
-          users get everything via the bottom tab bar's More button instead. */}
       {isApprovedMember && <PushPrompt />}
-
-      {open && !user && (
-        <div className="md:hidden fixed inset-x-0 top-[calc(52px+var(--safe-top))] z-40 border-b border-slate-200 bg-white px-4 py-3 flex flex-col gap-2 shadow-sm">
-          <Link to="/login" onClick={() => setOpen(false)}>
-            <Button variant="secondary" className="w-full">
-              Log in
-            </Button>
-          </Link>
-          <Link to="/signup" onClick={() => setOpen(false)}>
-            <Button className="w-full">Join Alumni Community</Button>
-          </Link>
-        </div>
-      )}
     </>
   )
 }

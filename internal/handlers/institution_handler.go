@@ -37,13 +37,15 @@ type institutionResponse struct {
 type institutionFeatures struct {
 	ShowDepartment bool `db:"show_department" json:"showDepartment"`
 	AskStudentID   bool `db:"ask_student_id" json:"askStudentId"`
+	// AllowStudentSignup offers "Student" on the signup form (migration 0019, default off).
+	AllowStudentSignup bool `db:"allow_student_signup" json:"allowStudentSignup"`
 }
 
 // loadFeatures returns the institution's field toggles; no row means nothing was ever changed,
 // so everything is shown (the pre-0016 behaviour).
 func loadFeatures(db sqlx.Queryer, institutionID int64) institutionFeatures {
 	f := institutionFeatures{ShowDepartment: true, AskStudentID: true}
-	_ = sqlx.Get(db, &f, `SELECT show_department, ask_student_id FROM institution_features WHERE institution_id = ?`, institutionID)
+	_ = sqlx.Get(db, &f, `SELECT show_department, ask_student_id, allow_student_signup FROM institution_features WHERE institution_id = ?`, institutionID)
 	return f
 }
 
@@ -208,8 +210,9 @@ type updateInstitutionRequest struct {
 	LogoAttachmentID    *int64 `json:"logoAttachmentId"`
 	FaviconAttachmentID *int64 `json:"faviconAttachmentId"`
 	// Optional: omitted = leave the current toggle as is.
-	ShowDepartment *bool `json:"showDepartment"`
-	AskStudentID   *bool `json:"askStudentId"`
+	ShowDepartment     *bool `json:"showDepartment"`
+	AskStudentID       *bool `json:"askStudentId"`
+	AllowStudentSignup *bool `json:"allowStudentSignup"`
 }
 
 func (h *InstitutionHandler) UpdateInstitution(w http.ResponseWriter, r *http.Request) {
@@ -226,6 +229,9 @@ func (h *InstitutionHandler) UpdateInstitution(w http.ResponseWriter, r *http.Re
 	}
 	if req.AskStudentID != nil {
 		features.AskStudentID = *req.AskStudentID
+	}
+	if req.AllowStudentSignup != nil {
+		features.AllowStudentSignup = *req.AllowStudentSignup
 	}
 	// With department/program hidden, signup takes the program from the chosen batch and the
 	// batch list spans every program — only unambiguous with a single active program.
@@ -244,10 +250,11 @@ func (h *InstitutionHandler) UpdateInstitution(w http.ResponseWriter, r *http.Re
 		return
 	}
 	defer tx.Rollback()
-	_, err = tx.Exec(`INSERT INTO institution_features (institution_id, show_department, ask_student_id) VALUES (?, ?, ?)
+	_, err = tx.Exec(`INSERT INTO institution_features (institution_id, show_department, ask_student_id, allow_student_signup) VALUES (?, ?, ?, ?)
 		ON CONFLICT(institution_id) DO UPDATE SET show_department = excluded.show_department,
-			ask_student_id = excluded.ask_student_id, updated_at = datetime('now')`,
-		actor.InstitutionID, features.ShowDepartment, features.AskStudentID)
+			ask_student_id = excluded.ask_student_id, allow_student_signup = excluded.allow_student_signup,
+			updated_at = datetime('now')`,
+		actor.InstitutionID, features.ShowDepartment, features.AskStudentID, features.AllowStudentSignup)
 	if err != nil {
 		httpx.Error(w, http.StatusInternalServerError, "update failed")
 		return

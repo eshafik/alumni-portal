@@ -66,6 +66,7 @@ export interface Institution {
   faviconUrl?: string
   showDepartment?: boolean
   askStudentId?: boolean
+  allowStudentSignup?: boolean
 }
 
 export interface GalleryImage {

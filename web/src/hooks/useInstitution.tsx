@@ -98,5 +98,6 @@ export function useFieldSettings() {
   return {
     showDepartment: institution?.showDepartment !== false,
     askStudentId: institution?.askStudentId !== false,
+    allowStudentSignup: institution?.allowStudentSignup === true,
   }
 }
