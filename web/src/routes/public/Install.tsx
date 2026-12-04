@@ -16,6 +16,7 @@ export default function Install() {
   const [standalone] = useState(isStandalone)
   const [waited, setWaited] = useState(false) // give Chrome a moment to fire beforeinstallprompt
   const [copied, setCopied] = useState(false)
+  const [accepted, setAccepted] = useState(false)
   const name = institution?.shortName || institution?.name || 'Alumni Portal'
   const shareUrl = `${location.origin}/install`
 
@@ -38,21 +39,44 @@ export default function Install() {
     navigator.share ? navigator.share({ title: name, text: `Install the ${name} app`, url: shareUrl }).catch(() => {}) : copy()
 
   let body: ReactNode
-  if (standalone || installed) {
+  if (standalone) {
     body = (
       <>
         <CircleCheck size={44} className="mx-auto text-green-600" />
-        <p className="mt-3 font-semibold text-slate-900">{installed ? 'Installed!' : 'App is installed'}</p>
-        <p className="text-sm text-slate-500 mt-1">Find {name} on your home screen.</p>
+        <p className="mt-3 font-semibold text-slate-900">You're using the app</p>
         <Link to="/" className="inline-block mt-5">
-          <Button>Open app</Button>
+          <Button>Go to home</Button>
         </Link>
       </>
     )
+  } else if (installed || accepted) {
+    // Android builds the real app in the background after "Install" (up to a minute); there's
+    // no way to open it from the browser, so say exactly where it will appear instead.
+    body =
+      platform === 'android' ? (
+        <div className="rounded-2xl bg-green-50 border border-green-200 p-5 text-left">
+          <p className="flex items-center gap-2 text-lg font-semibold text-green-800">
+            <Loader2 size={20} className="animate-spin" /> Installing…
+          </p>
+          <p className="mt-2 text-sm text-green-900">Your phone is adding the app. This can take up to a minute — you'll see a notification when it's done.</p>
+          <div className="mt-4 flex items-center gap-3 rounded-xl bg-white p-3">
+            {institution?.logoUrl ? <img src="/api/app-icon/192" alt="" className="w-12 h-12 rounded-xl shadow-sm" /> : null}
+            <p className="text-sm text-slate-700">
+              Then look for <span className="font-semibold">{name}</span> on your home screen, or swipe up to see all apps.
+            </p>
+          </div>
+        </div>
+      ) : (
+        <>
+          <CircleCheck size={44} className="mx-auto text-green-600" />
+          <p className="mt-3 font-semibold text-slate-900">Installed!</p>
+          <p className="text-sm text-slate-500 mt-1">Open {name} from your home screen or app list.</p>
+        </>
+      )
   } else if (canPrompt) {
     body = (
       <button
-        onClick={prompt}
+        onClick={async () => setAccepted(await prompt())}
         className="w-full rounded-2xl bg-brand text-white py-4 text-lg font-semibold shadow-lg shadow-brand/30 active:scale-[0.98] transition flex items-center justify-center gap-2 animate-pulse hover:animate-none"
       >
         <Download size={22} /> Install app

@@ -146,6 +146,7 @@ func main() {
 	// an approved account (see the authenticated group below).
 	r.Get("/api/institution", institutionHandler.GetInstitution)
 	r.Get("/api/manifest.webmanifest", institutionHandler.GetManifest)
+	r.Get("/api/app-icon/{size}", institutionHandler.AppIcon)
 	r.Get("/api/departments", institutionHandler.ListDepartments)
 	r.Get("/api/programs", institutionHandler.ListPrograms)
 	r.Get("/api/batches", institutionHandler.ListBatches)

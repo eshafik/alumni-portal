@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"fmt"
 	"html"
 	"io/fs"
 	"net/http"
@@ -101,16 +102,12 @@ func (h *InstitutionHandler) GetManifest(w http.ResponseWriter, r *http.Request)
 		{"src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png"},
 	}
 	if inst.LogoAttachmentID != nil {
-		var att struct {
-			StorageKey string `db:"storage_key"`
-			MimeType   string `db:"mime_type"`
-		}
-		if err := h.DB.Get(&att, `SELECT storage_key, mime_type FROM attachments WHERE id = ?`, *inst.LogoAttachmentID); err == nil {
-			icons = []map[string]string{
-				// Uploaded logos can be any resolution; "any" avoids a declared-vs-actual size
-				// mismatch that browsers flag when deciding installability.
-				{"src": h.Storage.URL(att.StorageKey), "sizes": "any", "type": att.MimeType},
-			}
+		// PNGs generated from the logo at exact sizes (see AppIcon); ?v busts caches on logo change.
+		v := fmt.Sprintf("?v=%d", *inst.LogoAttachmentID)
+		icons = []map[string]string{
+			{"src": "/api/app-icon/192" + v, "sizes": "192x192", "type": "image/png", "purpose": "any"},
+			{"src": "/api/app-icon/512" + v, "sizes": "512x512", "type": "image/png", "purpose": "any"},
+			{"src": "/api/app-icon/512" + v + "&maskable=1", "sizes": "512x512", "type": "image/png", "purpose": "maskable"},
 		}
 	}
 
@@ -121,7 +118,9 @@ func (h *InstitutionHandler) GetManifest(w http.ResponseWriter, r *http.Request)
 		"theme_color":      themeColor,
 		"background_color": "#ffffff",
 		"display":          "standalone",
+		"id":               "/",
 		"start_url":        "/",
+		"scope":            "/",
 		"icons":            icons,
 	})
 }
