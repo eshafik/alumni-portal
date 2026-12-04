@@ -7,6 +7,11 @@ export function Privacy() {
         operate the alumni directory. You control the visibility of sensitive fields (email,
         phone, WhatsApp, location, company) from your profile settings. We never sell your data.
       </p>
+      <p className="text-slate-600 mt-3">
+        <strong>Sign in with Google.</strong> If you choose to continue with Google, we receive only your
+        name and verified email address from Google. We use them solely to sign you in or to create your
+        account; we do not access any other Google data, and we do not share it with anyone.
+      </p>
     </div>
   )
 }

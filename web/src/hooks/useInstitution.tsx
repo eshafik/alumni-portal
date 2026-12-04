@@ -7,6 +7,7 @@ interface InstitutionContextValue {
   institution: Institution | null
   stats: Record<string, number>
   timezone: string
+  googleLogin: boolean
   loading: boolean
   refresh: () => Promise<void>
 }
@@ -17,6 +18,7 @@ export function InstitutionProvider({ children }: { children: ReactNode }) {
   const [institution, setInstitution] = useState<Institution | null>(null)
   const [stats, setStats] = useState<Record<string, number>>({})
   const [timezone, setTimezone] = useState(DEFAULT_TIMEZONE)
+  const [googleLogin, setGoogleLogin] = useState(false)
   const [loading, setLoading] = useState(true)
 
   const refresh = async () => {
@@ -24,6 +26,7 @@ export function InstitutionProvider({ children }: { children: ReactNode }) {
       const res = await institutionApi.get()
       setInstitution(res.institution)
       setStats(res.stats)
+      setGoogleLogin(!!res.googleLogin)
       const tz = res.timezone || DEFAULT_TIMEZONE
       setTimezone(tz)
       setDisplayTimezone(tz)
@@ -78,7 +81,7 @@ export function InstitutionProvider({ children }: { children: ReactNode }) {
   }, [])
 
   return (
-    <InstitutionContext.Provider value={{ institution, stats, timezone, loading, refresh }}>{children}</InstitutionContext.Provider>
+    <InstitutionContext.Provider value={{ institution, stats, timezone, loading, refresh, googleLogin }}>{children}</InstitutionContext.Provider>
   )
 }
 

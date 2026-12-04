@@ -10,6 +10,8 @@ import { ROLE } from './types/api'
 import Home from './routes/public/Home'
 import Login from './routes/public/Login'
 import Signup from './routes/public/Signup'
+import GoogleNewAccount from './routes/public/GoogleNewAccount'
+import AuthStatus from './routes/public/AuthStatus'
 import VerifyOtp from './routes/public/VerifyOtp'
 import ForgotPassword from './routes/public/ForgotPassword'
 import Directory from './routes/public/Directory'
@@ -55,6 +57,8 @@ export default function App() {
               <Route index element={<Home />} />
               <Route path="login" element={<Login />} />
               <Route path="signup" element={<Signup />} />
+              <Route path="auth/google/new" element={<GoogleNewAccount />} />
+              <Route path="auth/status" element={<AuthStatus />} />
               <Route path="verify-otp" element={<VerifyOtp />} />
               <Route path="forgot-password" element={<ForgotPassword />} />
               <Route path="directory" element={<Directory />} />

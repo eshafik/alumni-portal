@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/signal"
 	"path"
+	"strings"
 	"syscall"
 	"time"
 
@@ -89,7 +90,14 @@ func main() {
 	secureCookies := cfg.AppEnv == "production"
 
 	authHandler := &handlers.AuthHandler{DB: dbx, Storage: store, Secure: secureCookies}
-	institutionHandler := &handlers.InstitutionHandler{DB: dbx, Storage: store, Timezone: cfg.Timezone, PublicBaseURL: cfg.PublicBaseURL}
+	googleRedirect := cfg.GoogleRedirectURL
+	if googleRedirect == "" {
+		googleRedirect = strings.TrimRight(cfg.PublicBaseURL, "/") + "/api/auth/google/callback"
+	}
+	googleAuth := &handlers.GoogleAuthHandler{Auth: authHandler, ClientID: cfg.GoogleClientID,
+		ClientSecret: cfg.GoogleClientSecret, RedirectURL: googleRedirect, SigningKey: []byte(cfg.SessionSecret)}
+	institutionHandler := &handlers.InstitutionHandler{DB: dbx, Storage: store, Timezone: cfg.Timezone, PublicBaseURL: cfg.PublicBaseURL,
+		GoogleLogin: cfg.GoogleClientID != "" && cfg.GoogleClientSecret != ""}
 	healthHandler := &handlers.HealthHandler{DB: dbx}
 	alumniHandler := &handlers.AlumniHandler{DB: dbx, Storage: store}
 	studentHandler := &handlers.StudentHandler{DB: dbx, Storage: store}
@@ -123,6 +131,10 @@ func main() {
 		r.Post("/logout", authHandler.Logout)
 		r.Post("/password/forgot", authHandler.ForgotPassword)
 		r.Post("/password/reset", authHandler.ResetPassword)
+		r.Get("/google/start", googleAuth.Start)
+		r.Get("/google/callback", googleAuth.Callback)
+		r.Get("/google/pending", googleAuth.Pending)
+		r.Post("/google/signup", googleAuth.Signup)
 		r.With(requireAuth).Get("/me", authHandler.Me)
 		r.With(requireAuth).Put("/me", authHandler.UpdateMe)
 		r.With(requireAuth).Post("/password/change", authHandler.ChangePassword)

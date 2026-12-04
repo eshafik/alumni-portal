@@ -1,10 +1,18 @@
 import { useState, type FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Loader2 } from 'lucide-react'
 import { authApi } from '../../api/auth'
 import { ApiError } from '../../api/client'
 import { useAuth } from '../../hooks/useAuth'
 import { Button, Card, Input } from '../../components/shared/ui'
+import { GoogleButton, OrDivider } from '../../components/auth/GoogleButton'
+
+// Shown after returning from Google without a login (see GoogleAuthHandler.Callback).
+const GOOGLE_MESSAGES: Record<string, string> = {
+  cancelled: 'Google sign-in was cancelled. Try again, or log in with your email and password.',
+  expired: 'Your Google sign-in took too long. Please continue with Google again.',
+  error: "We couldn't sign you in with Google. Please try again, or log in with your email and password.",
+}
 
 export default function Login() {
   const [email, setEmail] = useState('')
@@ -13,6 +21,7 @@ export default function Login() {
   const [loading, setLoading] = useState(false)
   const { refresh } = useAuth()
   const navigate = useNavigate()
+  const googleMessage = GOOGLE_MESSAGES[useSearchParams()[0].get('google') ?? '']
 
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault()
@@ -33,6 +42,9 @@ export default function Login() {
     <div className="max-w-sm mx-auto py-12">
       <h1 className="text-2xl font-semibold mb-6 text-center">Log in</h1>
       <Card>
+        {googleMessage && <p className="mb-4 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">{googleMessage}</p>}
+        <GoogleButton />
+        <OrDivider text="or log in with email" />
         <form onSubmit={onSubmit} className="space-y-4">
           <fieldset disabled={loading} className="space-y-4">
             <div>

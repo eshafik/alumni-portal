@@ -53,33 +53,30 @@ type signupRequest struct {
 // Signup creates a pending_verification user + profile row and emails an OTP.
 // Deliberately returns the same generic response whether the email is new or already
 // pending, to avoid leaking account existence (spec section 13).
-func (h *AuthHandler) Signup(w http.ResponseWriter, r *http.Request) {
-	var req signupRequest
-	if err := httpx.DecodeJSON(r, &req); err != nil {
-		httpx.Error(w, http.StatusBadRequest, "invalid request body")
-		return
-	}
+// validateSignup normalises and checks a signup request (shared by email and Google signup),
+// writing the error response itself. Returns the institution id and whether to continue.
+func (h *AuthHandler) validateSignup(w http.ResponseWriter, req *signupRequest) (int64, bool) {
 	req.Email = strings.ToLower(strings.TrimSpace(req.Email))
 	if req.FullName == "" || req.Email == "" || req.Phone == "" || len(req.Password) < 8 {
 		httpx.Error(w, http.StatusBadRequest, "full name, email, phone, and an 8+ character password are required")
-		return
+		return 0, false
 	}
 	if req.AccountType != "alumni" && req.AccountType != "student" {
 		httpx.Error(w, http.StatusBadRequest, "accountType must be 'alumni' or 'student'")
-		return
+		return 0, false
 	}
 	if req.BloodGroupID == 0 {
 		httpx.Error(w, http.StatusBadRequest, "blood group is required")
-		return
+		return 0, false
 	}
 	if req.AccountType == "alumni" && req.PassingYear == nil {
 		httpx.Error(w, http.StatusBadRequest, "passing year is required")
-		return
+		return 0, false
 	}
 	var institutionID int64
 	if err := h.DB.Get(&institutionID, `SELECT id FROM institutions LIMIT 1`); err != nil {
 		httpx.Error(w, http.StatusInternalServerError, "institution not configured")
-		return
+		return 0, false
 	}
 
 	features := loadFeatures(h.DB, institutionID)
@@ -87,15 +84,90 @@ func (h *AuthHandler) Signup(w http.ResponseWriter, r *http.Request) {
 		req.StudentID = ""
 	} else if req.AccountType == "student" && req.StudentID == "" {
 		httpx.Error(w, http.StatusBadRequest, "student ID is required")
-		return
+		return 0, false
 	}
 	// Department/program hidden on the form (or simply not sent): every batch belongs to exactly
 	// one program, so the batch determines it.
 	if req.ProgramID == 0 {
 		if err := h.DB.Get(&req.ProgramID, `SELECT program_id FROM batches WHERE id = ? AND is_active = 1`, req.BatchID); err != nil {
 			httpx.Error(w, http.StatusBadRequest, "batch is required")
-			return
+			return 0, false
 		}
+	}
+
+	return institutionID, true
+}
+
+// createAccount inserts the user + profile rows with the given status. Returns (0, "") on success,
+// otherwise the HTTP status and message to send.
+func (h *AuthHandler) createAccount(req signupRequest, institutionID int64, status string) (int, string) {
+	passwordHash, err := auth.HashPassword(req.Password)
+	if err != nil {
+		return http.StatusInternalServerError, "signup failed"
+	}
+
+	roleID := models.RoleAlumni
+	if req.AccountType == "student" {
+		roleID = models.RoleStudent
+	}
+
+	tx, err := h.DB.Beginx()
+	if err != nil {
+		return http.StatusInternalServerError, "signup failed"
+	}
+	defer tx.Rollback()
+
+	res, err := tx.Exec(
+		`INSERT INTO users (institution_id, role_id, full_name, email, phone, password_hash, status, student_id, passing_year)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		institutionID, roleID, req.FullName, req.Email, req.Phone, passwordHash, status,
+		req.StudentID, req.PassingYear,
+	)
+	if err != nil {
+		return http.StatusInternalServerError, "signup failed"
+	}
+	userID, _ := res.LastInsertId()
+
+	var alumniProfileID int64
+	if req.AccountType == "student" {
+		_, err = tx.Exec(
+			`INSERT INTO student_profiles (user_id, program_id, batch_id, blood_group_id) VALUES (?, ?, ?, ?)`,
+			userID, req.ProgramID, req.BatchID, req.BloodGroupID,
+		)
+	} else {
+		var res2 sql.Result
+		res2, err = tx.Exec(
+			`INSERT INTO alumni_profiles (user_id, program_id, batch_id, blood_group_id, current_designation) VALUES (?, ?, ?, ?, ?)`,
+			userID, req.ProgramID, req.BatchID, req.BloodGroupID, req.CurrentDesignation,
+		)
+		if err == nil {
+			alumniProfileID, _ = res2.LastInsertId()
+		}
+	}
+	if err != nil {
+		return http.StatusBadRequest, "invalid department/program/batch/blood group"
+	}
+
+	if err := tx.Commit(); err != nil {
+		return http.StatusInternalServerError, "signup failed"
+	}
+
+	if req.AccountType == "alumni" && req.CompanyName != "" {
+		_ = upsertCurrentEmployment(h.DB, alumniProfileID, req.CurrentDesignation, req.CompanyName)
+	}
+
+	return 0, ""
+}
+
+func (h *AuthHandler) Signup(w http.ResponseWriter, r *http.Request) {
+	var req signupRequest
+	if err := httpx.DecodeJSON(r, &req); err != nil {
+		httpx.Error(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+	institutionID, ok := h.validateSignup(w, &req)
+	if !ok {
+		return
 	}
 
 	var existing models.User
@@ -119,64 +191,9 @@ func (h *AuthHandler) Signup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	passwordHash, err := auth.HashPassword(req.Password)
-	if err != nil {
-		httpx.Error(w, http.StatusInternalServerError, "signup failed")
+	if code, msg := h.createAccount(req, institutionID, models.StatusPendingVerification); code != 0 {
+		httpx.Error(w, code, msg)
 		return
-	}
-
-	roleID := models.RoleAlumni
-	if req.AccountType == "student" {
-		roleID = models.RoleStudent
-	}
-
-	tx, err := h.DB.Beginx()
-	if err != nil {
-		httpx.Error(w, http.StatusInternalServerError, "signup failed")
-		return
-	}
-	defer tx.Rollback()
-
-	res, err := tx.Exec(
-		`INSERT INTO users (institution_id, role_id, full_name, email, phone, password_hash, status, student_id, passing_year)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		institutionID, roleID, req.FullName, req.Email, req.Phone, passwordHash, models.StatusPendingVerification,
-		req.StudentID, req.PassingYear,
-	)
-	if err != nil {
-		httpx.Error(w, http.StatusInternalServerError, "signup failed")
-		return
-	}
-	userID, _ := res.LastInsertId()
-
-	var alumniProfileID int64
-	if req.AccountType == "student" {
-		_, err = tx.Exec(
-			`INSERT INTO student_profiles (user_id, program_id, batch_id, blood_group_id) VALUES (?, ?, ?, ?)`,
-			userID, req.ProgramID, req.BatchID, req.BloodGroupID,
-		)
-	} else {
-		var res2 sql.Result
-		res2, err = tx.Exec(
-			`INSERT INTO alumni_profiles (user_id, program_id, batch_id, blood_group_id, current_designation) VALUES (?, ?, ?, ?, ?)`,
-			userID, req.ProgramID, req.BatchID, req.BloodGroupID, req.CurrentDesignation,
-		)
-		if err == nil {
-			alumniProfileID, _ = res2.LastInsertId()
-		}
-	}
-	if err != nil {
-		httpx.Error(w, http.StatusBadRequest, "invalid department/program/batch/blood group")
-		return
-	}
-
-	if err := tx.Commit(); err != nil {
-		httpx.Error(w, http.StatusInternalServerError, "signup failed")
-		return
-	}
-
-	if req.AccountType == "alumni" && req.CompanyName != "" {
-		_ = upsertCurrentEmployment(h.DB, alumniProfileID, req.CurrentDesignation, req.CompanyName)
 	}
 
 	cooldown := h.sendOTP(req.Email)

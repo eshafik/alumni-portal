@@ -36,6 +36,11 @@ type Config struct {
 
 	// FCM web push. Push is off unless FirebaseCredentialsFile is set. The web values are public
 	// (served to browsers); the credentials file is the secret service-account JSON.
+	// Google sign-in (OAuth web client). Off unless both are set.
+	GoogleClientID     string
+	GoogleClientSecret string
+	GoogleRedirectURL  string // default PUBLIC_BASE_URL + /api/auth/google/callback
+
 	FirebaseCredentialsFile string
 	FirebaseAPIKey          string
 	FirebaseProjectID       string
@@ -98,6 +103,9 @@ func Load() Config {
 		SuperAdminPassword: getEnv("SUPERADMIN_PASSWORD", ""),
 		Timezone:           getEnv("TIMEZONE", "Asia/Dhaka"),
 
+		GoogleClientID:          getEnv("GOOGLE_CLIENT_ID", ""),
+		GoogleClientSecret:      getEnv("GOOGLE_CLIENT_SECRET", ""),
+		GoogleRedirectURL:       getEnv("GOOGLE_REDIRECT_URL", ""),
 		FirebaseCredentialsFile: getEnv("FIREBASE_CREDENTIALS_FILE", ""),
 		FirebaseAPIKey:          getEnv("FIREBASE_API_KEY", ""),
 		FirebaseProjectID:       getEnv("FIREBASE_PROJECT_ID", ""),

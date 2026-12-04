@@ -55,6 +55,12 @@ export const authApi = {
   forgotPassword: (email: string) => api.post<OTPResponse>('/api/auth/password/forgot', { email }),
   resetPassword: (email: string, code: string, newPassword: string) =>
     api.post<{ message: string }>('/api/auth/password/reset', { email, code, newPassword }),
+  // Full-page navigation (not fetch): Google's consent screen can't run in a popup inside the
+  // installed app, and the server answers with redirects.
+  googleStartUrl: (next = '/', intent?: 'signup') =>
+    `/api/auth/google/start?next=${encodeURIComponent(next)}${intent ? `&intent=${intent}` : ''}`,
+  googlePending: () => api.get<{ email: string; name: string }>('/api/auth/google/pending'),
+  googleSignup: (payload: Omit<SignupPayload, 'email'>) => api.post<{ status: string }>('/api/auth/google/signup', payload),
   changePassword: (currentPassword: string, newPassword: string) =>
     api.post<{ message: string }>('/api/auth/password/change', { currentPassword, newPassword }),
 }

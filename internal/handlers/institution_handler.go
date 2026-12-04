@@ -22,6 +22,7 @@ type InstitutionHandler struct {
 	Storage       storage.Driver
 	Timezone      string
 	PublicBaseURL string
+	GoogleLogin   bool // show "Continue with Google" (GOOGLE_CLIENT_ID/SECRET set)
 }
 
 type institutionResponse struct {
@@ -69,7 +70,8 @@ func (h *InstitutionHandler) GetInstitution(w http.ResponseWriter, r *http.Reque
 			"alumniCount": alumniCount,
 			"batchCount":  batchCount,
 		},
-		"timezone": h.Timezone,
+		"timezone":    h.Timezone,
+		"googleLogin": h.GoogleLogin,
 	})
 }
 
