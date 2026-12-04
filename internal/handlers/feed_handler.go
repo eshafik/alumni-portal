@@ -63,8 +63,11 @@ func unionSQL(s feedState) string {
 	if len(parts) == 0 {
 		return ""
 	}
+	// r.read_at >= f.created_at: SQLite reuses the ids of deleted rows, so a read mark left over
+	// from a deleted item must never mark a new item with the same id as read.
 	return `(SELECT f.*, (f.created_at <= :rb OR EXISTS (SELECT 1 FROM content_reads r
-		WHERE r.user_id = :uid AND r.entity_type = f.type AND r.entity_id = f.id)) AS read
+		WHERE r.user_id = :uid AND r.entity_type = f.type AND r.entity_id = f.id
+		AND r.read_at >= f.created_at)) AS read
 		FROM (` + strings.Join(parts, " UNION ALL ") + `) f)`
 }
 
@@ -125,7 +128,9 @@ func (h *FeedHandler) MarkRead(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, http.StatusBadRequest, "type and id are required")
 		return
 	}
-	_, _ = h.DB.Exec(`INSERT OR IGNORE INTO content_reads (user_id, entity_type, entity_id) VALUES (?, ?, ?)`, u.ID, req.Type, req.ID)
+	// Upsert read_at: a stale row from a deleted item with the same (reused) id must be refreshed.
+	_, _ = h.DB.Exec(`INSERT INTO content_reads (user_id, entity_type, entity_id) VALUES (?, ?, ?)
+		ON CONFLICT(user_id, entity_type, entity_id) DO UPDATE SET read_at = datetime('now')`, u.ID, req.Type, req.ID)
 	httpx.JSON(w, http.StatusOK, map[string]string{"message": "ok"})
 }
 
