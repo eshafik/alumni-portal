@@ -61,6 +61,7 @@ export default function Install() {
   } else if (platform === 'ios-safari' || platform === 'ios-other') {
     body = (
       <Steps
+        intro="Apple doesn't allow one-tap install. Use Safari's own buttons, not this page:"
         steps={[
           {
             icon: <Share size={26} />,
@@ -140,12 +141,15 @@ export default function Install() {
   )
 }
 
-function Steps({ steps, footer }: { steps: { icon: ReactNode; text: string; hint?: ReactNode }[]; footer?: string }) {
+// Instructions, deliberately NOT styled like buttons (no border/card): users tapped the old bordered
+// steps expecting them to work. Browsers expose no API for these steps.
+function Steps({ steps, footer, intro }: { steps: { icon: ReactNode; text: string; hint?: ReactNode }[]; footer?: string; intro?: string }) {
   return (
     <div className="text-left">
-      <ol className="space-y-3">
+      {intro && <p className="mb-3 text-sm font-medium text-slate-700">{intro}</p>}
+      <ol className="space-y-4 select-none">
         {steps.map((s, i) => (
-          <li key={i} className="flex items-center gap-3 rounded-xl border border-slate-200 p-3">
+          <li key={i} className="flex items-center gap-3">
             <span className="relative w-12 h-12 shrink-0 rounded-xl bg-brand/10 text-brand flex items-center justify-center">
               {s.icon}
               <span className="absolute -top-1.5 -left-1.5 w-5 h-5 rounded-full bg-brand text-white text-[11px] font-bold flex items-center justify-center">{i + 1}</span>
